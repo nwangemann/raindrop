@@ -8,3 +8,4 @@
 - Decisions: GEOGLOWS v2 as the river network (ADR 2); tiles plus trunk data layout (ADR 3).
 - Data pipeline: binary tile and trunk files with headwater branches, a reference tracer over them, and a one-region build.
 - `RaindropCore`: data file decoder and river tracer, verified against the pipeline on real files.
+- Data pipeline: golden journeys for the Colorado River and the Great Basin, including inland endings.

@@ -36,5 +36,7 @@ A reference tracer that reads only these files reproduces the source network's c
 
 - A first tap costs one tile plus the region's trunk. Later taps in the same region cost one tile.
 - By scaling from this region (3.2 percent of the global reach count), the whole world is roughly 540 MB of tiles in about 13,000 files and 16 MB of trunks. These are estimates until the global build runs.
-- Journeys that cross a source-region boundary need the next region's trunk; the trunk must record where its exits lead.
+- Tiles on the boundary between two regions hold reaches from both. The one-region build does not merge them yet, and a reader then needs to know which region's trunk a reach belongs to. This is to be solved in the global build.
+- In the two regions built so far, no reach flows into another region. If some regions do, the trunk must record where its exits lead.
+- A low-order stream can cross a tile edge before it joins a large river, which costs an extra tile or two (Salt Lake City needed three tiles and the trunk).
 - Simplification at 60 m is invisible at the zoom levels a journey is viewed at, but the path will not hug a meander when zoomed far in.
