@@ -1,0 +1,58 @@
+# ADR 4: River names from Natural Earth lines and GeoNames points
+
+Date: 2026-11-27. Status: accepted; implemented in the pipeline (`names.py`, `shapefile.py`, `geonames.py`) and measured on two regions. The names are not yet written into the data files.
+
+## Context
+
+The river network (ADR 2) has no names. A journey is told as named stages ("South Platte, Platte, Missouri, Mississippi"), so every reach needs the name of its river where one exists. Two open sources carry names and neither is tied to the network:
+
+- **Natural Earth** 10m river and lake centrelines (public domain): about 6,400 line features, drawn for maps at 1:10 million, so a line can lie a kilometre or two from the real channel. Large rivers only. Names are bare ("Missouri"); the North America supplement also has full names.
+- **GeoNames** (CC BY 4.0): about 1.3 million named streams worldwide, each a single point with a full name ("Cherry Creek"). The point is the stream's mouth.
+
+OpenStreetMap has names on lines for far more streams, but its share-alike licence would extend to the data files, and matching lines to lines at that scale is a larger job. It stays the fallback.
+
+## Decision
+
+Name reaches in two passes, lines first.
+
+**Lines.** Sample five points along each reach. A reach takes a line's name when at least three samples have that line as their nearest within 3 km. The votes are then made consistent along *main-stem chains* (going upstream, a chain follows the tributary that drains the larger area):
+
+- a short stretch between two stretches of one name takes that name, and so does a short unnamed gap;
+- a named stretch under 10 km takes its neighbour's name or loses its name;
+- a short stretch at the foot of a tributary that carries the name of the river it joins loses it, since the larger river's line was simply the nearest;
+- a river keeps its name across a junction with a larger tributary and to the end of the network.
+
+**Points.** A point is used only if it lies within 300 m of the downstream end of a reach at a junction or at the end of the network. There:
+
+- one name and one unnamed tributary: the name is that tributary's, and with the main river unnamed too it goes to the smaller stream;
+- two names and two unnamed tributaries are paired only by compass words (North Fork from the north); otherwise both are left unnamed;
+- a name runs up the stream's main stem until another name begins, and stops below a fork whose other branch is unnamed and of similar size.
+
+A point with the same name as a line-named stretch, within 10 km of that stretch's downstream end, supplies its full name ("Missouri" becomes "Missouri River").
+
+No new dependency: the shapefile and GeoNames readers are a few dozen lines each on the standard library and numpy.
+
+## Result
+
+On the two regions built so far (`pipeline/build_names.py`, a few seconds per region):
+
+| Stream order | Mississippi region: reaches named | Colorado and Great Basin: reaches named |
+|---|---|---|
+| 2 | 32% | 15% |
+| 3 | 41% | 22% |
+| 4 | 51% | 28% |
+| 5 | 77% | 45% |
+| 6 | 94% | 72% |
+| 7 and above | 100% | 88 to 100% |
+| 4 and above together | 68% | 43% |
+
+Eleven known journeys get the expected sequence of rivers, for example Denver: Cherry Creek, South Platte, Platte River, Missouri River, Mississippi; Aspen: Roaring Fork River, Colorado River.
+
+## Consequences
+
+- Large rivers are named almost everywhere; small streams about a third of the time in a wet region and less in a dry one. The wording for an unnamed stretch ("a tributary of the Colorado River") matters as much as coverage.
+- How often a name from a point lands on the wrong stream is not measured. The rules above prefer leaving a stream unnamed. The cases known to go wrong: a tributary larger than the named river it joins takes the river's name upstream of the junction when the gazetteer has no point there, and a stream missing from the network whose mouth happens to lie at another junction gives that junction's tributary its name.
+- Natural Earth has its own oddities, which are copied: a stretch above the South Fork Republican is labelled Republican. About one journey in 200 in the Mississippi region meets a name, then another, then the first again.
+- Where no gazetteer point confirms a line name, the name stays bare ("Mississippi", "South Platte"). The stage builder must decide how to show these.
+- Lake names are not matched yet. GeoNames also lists lakes and reservoirs as points, which may remove the need for HydroLAKES.
+- GeoNames requires attribution in the app. The gazetteer download is 423 MB; the pipeline keeps an 84 MB extract of streams and lakes beside it.

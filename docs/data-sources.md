@@ -1,6 +1,6 @@
 # Data sources
 
-**Status: river network chosen (GEOGLOWS v2, see ADR 2) and verified on one region; lakes and names still candidates.** Nothing is bundled in the app yet. Licences below were read from the providers' own documents on 2026-11-27.
+**Status: river network chosen (GEOGLOWS v2, see ADR 2) and verified on two regions; river names chosen (Natural Earth and GeoNames, see ADR 4) and measured on the same two; lakes still candidates.** Nothing is bundled in the app yet. Licences below were read from the providers' own documents on 2026-11-27.
 
 ## River network (needs downstream links)
 
@@ -17,10 +17,16 @@ Sources: the `licenses.md` file at the root of the public `geoglows-v2` bucket; 
 |---|---|---|
 | Lakes and reservoirs | HydroLAKES v1.0 | CC BY 4.0 (stated on its product page) |
 | Lakes (alternative) | GEOGLOWS v2 lakes | As GEOGLOWS above |
-| Names of major rivers | Natural Earth 10m rivers and lake centerlines | Public domain; no attribution required |
-| Names of smaller streams | GeoNames (hydrographic features as named points) | CC BY 4.0 |
+| Names of major rivers (in use) | Natural Earth 10m rivers and lake centerlines, plus its North America supplement; 2 MB and 3 MB from `naciscdn.org/naturalearth/10m/physical/` | Public domain; no attribution required |
+| Names of smaller streams (in use) | GeoNames `allCountries.zip` (423 MB): streams and lakes as named points | CC BY 4.0: the app must credit GeoNames |
 | Names (fallback) | OpenStreetMap | ODbL: attribution, and share-alike for data built on it |
 | Base map | Apple MapKit | Apple's terms; attribution is drawn by the map |
+
+## Names
+
+Neither name source is tied to the river network, so names are matched onto reaches by position: a reach running along a Natural Earth line takes its name, and a GeoNames stream point, which marks the stream's mouth, names the tributary that ends there. The rules and their limits are in [ADR 4](adr/0004-river-names.md).
+
+Measured coverage: in the Mississippi region 94 percent of reaches of stream order 6 and every reach of order 7 and above are named, 68 percent of order 4 and above, and 44 percent of all reaches. In the drier Colorado and Great Basin region the figures are 72 percent at order 6, 43 percent at order 4 and above, and 24 percent overall. How often a small stream gets the wrong name has not been measured.
 
 ## What the river data looks like
 
