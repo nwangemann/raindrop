@@ -37,6 +37,7 @@ Runs the `RaindropCore` unit tests on the host, then builds the app for the iOS 
 |---|---|
 | `Raindrop/` | The SwiftUI app (views, assets) |
 | `RaindropCore/` | Swift package with the pure logic and its tests; no UI imports |
+| `pipeline/` | Offline Python tools that turn source river data into the app's data files |
 | `Config/` | Info.plist additions (launch screen) |
 | `scripts/` | Local checks |
 | `docs/` | Architecture, decisions, data sources |

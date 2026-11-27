@@ -21,9 +21,11 @@ A local Swift package holding everything that is not UI. It imports neither Swif
 
 Planned here: decoding basin files, snapping a point to the nearest river segment, tracing downstream, and grouping segments into stages.
 
-## 3. Data pipeline and hosting — planned
+## 3. Data pipeline (`pipeline/`) and hosting — started
 
-An offline pipeline builds compact per-basin files from public hydrography datasets and uploads them as static files. The app downloads only the basin it needs. See [data-sources.md](data-sources.md).
+Python with numpy only. So far: a GeoPackage reader (`gpkg.py`), the reach graph with snapping and downstream tracing (`network.py`), and polyline simplification and compact encoding (`encode.py`). The file format the app will read is not designed yet.
+
+The pipeline builds compact per-basin files from public hydrography datasets and uploads them as static files. The app downloads only the basin it needs. See [data-sources.md](data-sources.md).
 
 ## Rules
 

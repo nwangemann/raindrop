@@ -6,6 +6,11 @@ cd "$(dirname "$0")/.."
 echo "==> RaindropCore tests"
 swift test --package-path RaindropCore --quiet
 
+if [ -x pipeline/.venv/bin/python ]; then
+  echo "==> Pipeline tests"
+  (cd pipeline && .venv/bin/python -m pytest -q)
+fi
+
 echo "==> App build (iOS Simulator)"
 mkdir -p build
 if ! xcodebuild \

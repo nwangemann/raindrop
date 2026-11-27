@@ -34,3 +34,16 @@ The splash covers the globe for about 1.7 s after launch; wait before tapping.
 - `Info.plist` must stay in `Config/`. Inside `Raindrop/` it would be copied as a resource and the build fails with a duplicate-output error.
 - `.tint(.accentColor)` does not compile on map content; write `Color.accentColor`.
 - On the far-zoomed globe, `MapProxy.convert` is imprecise: a tap landed about 35 points from the marker it produced. Verify tap accuracy at closer zoom before relying on it.
+
+## Pipeline
+
+```sh
+cd pipeline && .venv/bin/python -m pytest -q
+```
+
+Create the environment with `python3 -m venv pipeline/.venv && pipeline/.venv/bin/pip install -r pipeline/requirements.txt`.
+
+- Source data: public bucket `https://geoglows-v2.s3.us-west-2.amazonaws.com/`, files `hydrography/vpu=NNN/streams_NNN.gpkg` (Web Mercator, EPSG:3857). Region 714 is the Mississippi. Save under `pipeline/data/geoglows/`. Downloads run at about 1 MB/s, so run them in the background.
+- `python3 -I pipeline/inspect_gpkg.py -v FILE` prints tables, extents and sample rows.
+- `load_cached` writes a `.npz` beside the source file; the first load of a region takes a while.
+- A partly downloaded `.gpkg` exists on disk but cannot be opened ("database disk image is malformed"); the golden tests error rather than skip until the download finishes.

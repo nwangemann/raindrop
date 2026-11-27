@@ -17,8 +17,9 @@ Sources: the `licenses.md` file at the root of the public `geoglows-v2` bucket; 
 |---|---|---|
 | Lakes and reservoirs | HydroLAKES v1.0 | CC BY 4.0 (stated on its product page) |
 | Lakes (alternative) | GEOGLOWS v2 lakes | As GEOGLOWS above |
-| River and lake names | OpenStreetMap | ODbL; attribution and share-alike on the derived database (not yet re-read) |
-| Names of major rivers | Natural Earth | Public domain (not yet re-read) |
+| Names of major rivers | Natural Earth 10m rivers and lake centerlines | Public domain; no attribution required |
+| Names of smaller streams | GeoNames (hydrographic features as named points) | CC BY 4.0 |
+| Names (fallback) | OpenStreetMap | ODbL: attribution, and share-alike for data built on it |
 | Base map | Apple MapKit | Apple's terms; attribution is drawn by the map |
 
 ## Known limits of this approach

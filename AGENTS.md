@@ -7,7 +7,7 @@ Native iOS app. Swift 6, SwiftUI, MapKit. No third-party dependencies.
 - `Raindrop/`: app target. Views only; keep them thin. New files here are picked up automatically (file-system-synchronized group); do not edit `project.pbxproj` to add sources.
 - `RaindropCore/`: local Swift package. All logic that is not UI. Must not import SwiftUI, UIKit or MapKit. Every public behaviour has a Swift Testing test.
 - `Config/Info.plist`: only keys Xcode cannot generate. It lives outside `Raindrop/` on purpose, so it is not copied as a resource.
-- `pipeline/` (when it exists): offline data build. Downloads go in `pipeline/data/`, outputs in `pipeline/out/`; both are git-ignored.
+- `pipeline/`: offline data build (Python 3.9+, numpy only; `pipeline/.venv`). Code in `raindrop_pipeline/`, tests in `tests/`. Tests that need a downloaded source file skip without it. Downloads go in `pipeline/data/`, outputs in `pipeline/out/`; both are git-ignored.
 
 ## Rules
 
