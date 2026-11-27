@@ -34,3 +34,7 @@ Two properties of the geometry that the pipeline has to handle: each reach is a 
 - About a fifth of land drains to inland basins and never reaches the sea.
 - Dams, canals, diversions and underground drainage are not modelled.
 - The first leg, from the tapped point to the first mapped channel, is an approximation.
+
+## Test fixtures
+
+`RaindropCore/Tests/RaindropCoreTests/Fixtures/` holds one tile and one trunk file built from GEOGLOWS v2 hydrography (derived from TDX-Hydro), simplified and re-encoded by this project's pipeline. They are distributed under CC BY-SA 4.0.

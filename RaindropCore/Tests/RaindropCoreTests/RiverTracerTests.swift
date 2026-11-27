@@ -1,0 +1,141 @@
+import Foundation
+import Testing
+
+@testable import RaindropCore
+
+/// Serves the real files in `Fixtures/` (one Colorado tile and the Mississippi
+/// region's trunk, built by the pipeline) and records what was asked for.
+private actor FixtureSource: ReachFileSource {
+    private(set) var requests: [String] = []
+    private var cache: [String: ReachFile] = [:]
+
+    func tile(lon: Int, lat: Int) async throws -> ReachFile? {
+        try load("tiles/\(lon)/\(lat).bin")
+    }
+
+    func trunk(region: Int) async throws -> ReachFile {
+        guard let file = try load("trunk/\(region).bin") else { throw TraceError.noRiverData }
+        return file
+    }
+
+    private func load(_ path: String) throws -> ReachFile? {
+        if let cached = cache[path] { return cached }
+        guard let base = Bundle.module.resourceURL else { return nil }
+        let url = base.appendingPathComponent("Fixtures/\(path)")
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        requests.append(path)
+        let file = try ReachFile(data: Data(contentsOf: url))
+        cache[path] = file
+        return file
+    }
+}
+
+private let denver = Coordinate(latitude: 39.7392, longitude: -104.9903)
+
+@Test func decodesTileFixture() async throws {
+    let tile = try #require(try await FixtureSource().tile(lon: -105, lat: 39))
+    #expect(tile.kind == .tile)
+    #expect(tile.regions == [714])
+    #expect(tile.count == 608)
+    #expect(tile.branchCount == 282)
+    #expect(tile.ids == tile.ids.sorted())
+    // Every branch ends where its reach begins.
+    for branch in 0..<tile.branchCount {
+        #expect(tile.branchLine(branch).last == tile.line(tile.branchParents[branch]).first)
+    }
+}
+
+@Test func decodesTrunkFixture() async throws {
+    let trunk = try await FixtureSource().trunk(region: 714)
+    #expect(trunk.kind == .trunk)
+    #expect(trunk.count == 13687)
+    #expect(trunk.branchCount == 0)
+    #expect(trunk.orders.allSatisfy { $0 >= 6 })
+    #expect(trunk.index(of: 760_021_611) != nil)
+    #expect(trunk.index(of: 1) == nil)
+}
+
+@Test func denverJourneyMatchesPipelineReference() async throws {
+    let source = FixtureSource()
+    let tracer = RiverTracer(source: source)
+
+    let landing = try await tracer.land(at: denver)
+    #expect(landing.reachID == 760_737_988)
+    #expect(abs(landing.distanceKm - 0.5562) < 0.001)
+    #expect(landing.branch == nil)
+
+    let path = try await tracer.trace(from: landing)
+    // Values printed by the pipeline's reference tracer for the same point.
+    #expect(path.count == 864)
+    #expect(path.reduce(0) { $0 + $1.lengthM } == 4_152_586)
+    #expect(path.reduce(Int64(0)) { $0 + $1.id } == 657_180_806_324)
+    #expect(path.prefix(5).map(\.id) == [760_737_988, 760_747_968, 760_734_655, 760_723_006, 760_791_228])
+    #expect(path.suffix(3).map(\.id) == [760_071_500, 760_049_883, 760_021_611])
+    #expect(path.reduce(0) { $0 + $1.points.count } == 5828)
+
+    // Ends at the mouth of the Mississippi, and the line is unbroken.
+    #expect(path.last?.points.last == QuantizedPoint(x: -8_925_216, y: 2_909_288))
+    for (a, b) in zip(path, path.dropFirst()) {
+        #expect(a.points.last == b.points.first)
+    }
+    // Stream order never falls on the way down.
+    #expect(zip(path, path.dropFirst()).allSatisfy { $0.order <= $1.order })
+
+    // One tile and the trunk: nothing else was read.
+    #expect(await source.requests == ["tiles/-105/39.bin", "trunk/714.bin"])
+}
+
+@Test func landingOnAHeadwaterStartsAlongItsBranch() async throws {
+    let tracer = RiverTracer(source: FixtureSource())
+    // The midpoint of a headwater stream in the tile, taken from the pipeline.
+    let landing = try await tracer.land(at: Coordinate(latitude: 39.82744, longitude: -104.68424))
+    #expect(landing.reachID == 760_403_514)
+    #expect(landing.distanceKm < 0.001)
+    let branch = try #require(landing.branch)
+
+    let path = try await tracer.trace(from: landing)
+    #expect(path.count == 853)
+    #expect(branch.last == path.first?.points.first)
+}
+
+@Test func journeyLeavingTheAvailableTilesReportsTheMissingReach() async throws {
+    let tracer = RiverTracer(source: FixtureSource())
+    // This stream flows south out of the fixture tile before reaching a large river.
+    let landing = try await tracer.land(at: Coordinate(latitude: 39.01988, longitude: -104.21406))
+    await #expect(throws: TraceError.reachNotFound(760_501_756)) {
+        try await tracer.trace(from: landing)
+    }
+}
+
+@Test func landingFarFromDataFails() async {
+    let tracer = RiverTracer(source: FixtureSource())
+    await #expect(throws: TraceError.noRiverData) {
+        try await tracer.land(at: Coordinate(latitude: 10, longitude: 10))
+    }
+}
+
+@Test func rejectsFilesThatAreNotOurs() throws {
+    #expect(throws: ReachFile.DecodeError.notARaindropFile) { try ReachFile(data: Data("NOPE....".utf8)) }
+    #expect(throws: ReachFile.DecodeError.truncated) { try ReachFile(data: Data("RD".utf8)) }
+    #expect(throws: ReachFile.DecodeError.unsupportedVersion(9)) {
+        try ReachFile(data: Data([0x52, 0x44, 0x52, 0x50, 9, 0, 0]))
+    }
+}
+
+@Test func rejectsTruncatedAndPaddedFiles() async throws {
+    guard let base = Bundle.module.resourceURL else { return }
+    let data = try Data(contentsOf: base.appendingPathComponent("Fixtures/tiles/-105/39.bin"))
+    #expect(throws: ReachFile.DecodeError.self) { try ReachFile(data: data.prefix(data.count / 2)) }
+    #expect(throws: ReachFile.DecodeError.trailingBytes) { try ReachFile(data: data + Data([0])) }
+}
+
+@Test func unzigzagMatchesPipeline() {
+    #expect([0, 1, 2, 3, 4].map { ByteReader.unzigzag($0) } == [0, -1, 1, -2, 2])
+}
+
+@Test func distanceToLineUsesSegmentsNotJustVertices() {
+    let line: [QuantizedPoint] = [QuantizedPoint(x: -10_000_000, y: 4_000_000), QuantizedPoint(x: -9_900_000, y: 4_000_000)]
+    let point = Coordinate(latitude: 40.01, longitude: -99.5)
+    let km = RiverTracer.distanceKm(from: point, to: line[...], cosLat: cos(40.01 * .pi / 180))
+    #expect(abs(km - 1.112) < 0.01)
+}

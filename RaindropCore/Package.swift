@@ -9,6 +9,10 @@ let package = Package(
     ],
     targets: [
         .target(name: "RaindropCore"),
-        .testTarget(name: "RaindropCoreTests", dependencies: ["RaindropCore"]),
+        .testTarget(
+            name: "RaindropCoreTests",
+            dependencies: ["RaindropCore"],
+            resources: [.copy("Fixtures")]
+        ),
     ]
 )
