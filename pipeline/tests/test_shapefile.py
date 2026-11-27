@@ -63,6 +63,13 @@ def test_reads_lines_with_z_values():
     assert len(shapes) == 3
 
 
+def test_reads_polygon_rings_as_parts():
+    square, hole = [(0.0, 0.0), (0.0, 4.0), (4.0, 4.0), (4.0, 0.0), (0.0, 0.0)], [(1.0, 1.0), (2.0, 1.0), (2.0, 2.0), (1.0, 1.0)]
+    shapes = shapefile.read_shapes(shp_bytes([[square, hole]], kind=5))
+    assert [len(ring) for ring in shapes[0]] == [5, 4]
+    assert shapes[0][1].tolist()[0] == [1.0, 1.0]
+
+
 @pytest.mark.parametrize("pad", [b" ", b"\0"])
 def test_reads_attributes_without_padding(pad):
     records = shapefile.read_attributes(dbf_bytes(FIELDS, RECORDS, pad=pad))
@@ -92,7 +99,7 @@ def test_rejects_bad_files(tmp_path):
     with pytest.raises(ValueError):
         shapefile.read_shapes(shp_bytes(LINES)[:-8])
     with pytest.raises(ValueError):
-        shapefile.read_shapes(shp_bytes([[[(0.0, 0.0)]]], kind=5))  # polygons
+        shapefile.read_shapes(shp_bytes([[[(0.0, 0.0)]]], kind=8))  # multipoint
     with pytest.raises(ValueError):
         shapefile.read_attributes(dbf_bytes(FIELDS, RECORDS)[:-20])
     path = str(tmp_path / "mismatch.zip")

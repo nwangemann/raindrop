@@ -150,9 +150,75 @@ def test_name_lakes_names_each_water_body_from_the_points_inside_it():
     named = sorted(int(reach) for reach, at in zip(net.linkno, result.index) if at >= 0)
     assert named == [102, 103, 104] and result.names == ["Long Reservoir"]
     assert sorted(int(reach) for reach, flag in zip(net.linkno, result.reservoir) if flag) == [102, 103, 104]
-    assert stats == {"water_bodies": 1, "water_bodies_named": 1, "reaches_in_named_lakes": 3}
+    assert stats == {"water_bodies": 1, "named_from_outlines": 0, "named_from_points": 1, "reaches_in_named_lakes": 3}
     # Two equally known points: no name.
     result, stats = lakes.name_lakes(
         net, [lake], lake_of, points[:2], ["A", "B"], np.array([1, 1]), np.array([False, False])
     )
-    assert (result.index == -1).all() and stats["water_bodies_named"] == 0
+    assert (result.index == -1).all() and stats["named_from_points"] == 0
+
+
+def test_named_outlines_come_before_points_and_split_a_chain_of_reservoirs():
+    net, outline = lake_on_a_river()  # reaches 102, 103, 104 are in the lake, 5 km each from 10 km east of the start
+    lake = Lake(outlet=105, endorheic=False, inlets=[102], rings=[outline])
+    lake_of = lakes.reaches_in_lakes(net, [lake])
+    points = np.array([(10.0 + 15 * KM, 0.0)])
+    arguments = (net, [lake], lake_of, points, ["Point Lake"], np.array([5]), np.array([False]))
+
+    def named(outlines):
+        result, stats = lakes.name_lakes(*arguments, outlines)
+        shown = {int(reach): (result.names[at], bool(flag)) for reach, at, flag in zip(net.linkno, result.index, result.reservoir) if at >= 0}
+        return shown, stats
+
+    # One coarse outline that covers only the middle reach: the whole water body takes its name.
+    middle = lakes.NamedOutline("Lake Long", True, [box(10.0 + 16 * KM, -1 * KM, 10.0 + 19 * KM, 1 * KM)])
+    shown, stats = named([middle])
+    assert shown == {102: ("Lake Long", True), 103: ("Lake Long", True), 104: ("Lake Long", True)}
+    assert stats["named_from_outlines"] == 1 and stats["named_from_points"] == 0
+
+    # Two outlines on one water body: each reach keeps its own, and a reach in neither stays unnamed.
+    upper = lakes.NamedOutline("Upper Pool", False, [box(10.0 + 10 * KM, -1 * KM, 10.0 + 14.5 * KM, 1 * KM)])
+    lower = lakes.NamedOutline("Lower Pool", True, [box(10.0 + 20.5 * KM, -1 * KM, 10.0 + 25 * KM, 1 * KM)])
+    shown, _ = named([upper, lower])
+    assert shown == {102: ("Upper Pool", False), 104: ("Lower Pool", True)}
+
+    # An outline somewhere else changes nothing: the gazetteer point names the lake.
+    shown, stats = named([lakes.NamedOutline("Far Lake", False, [box(50, 50, 51, 51)])])
+    assert shown[103] == ("Point Lake", False) and stats["named_from_points"] == 1
+
+
+def test_load_named_outlines_reads_names_and_reservoirs(tmp_path):
+    import zipfile
+
+    from test_shapefile import dbf_bytes, shp_bytes
+
+    ring = [(0.0, 0.0), (0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)]
+    path = str(tmp_path / "lakes.zip")
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("lakes.shp", shp_bytes([[ring], [ring], [ring]], kind=5))
+        archive.writestr("lakes.dbf", dbf_bytes([("name", 20), ("featurecla", 20)], [("Lake Mead", "Reservoir"), ("", "Lake"), ("Utah Lake", "Lake")]))
+    outlines = lakes.load_named_outlines([path])
+    assert [(o.name, o.reservoir) for o in outlines] == [("Lake Mead", True), ("Utah Lake", False)]
+    assert lakes.outline_at(outlines, np.array([(0.5, 0.5), (3.0, 3.0)])).tolist() == [0, -1]
+
+
+def test_endings_tell_sea_lake_and_dry_basin_apart():
+    net, outline = lake_on_a_river()  # the river ends at reach 107; 201 and 300 join it
+    lake = Lake(outlet=105, endorheic=False, inlets=[102], rings=[outline])
+    lake_of = lakes.reaches_in_lakes(net, [lake])
+    last = int(np.flatnonzero(net.linkno == 107)[0])
+
+    def ending(at_sea, in_lake=False):
+        of = lake_of.copy()
+        if in_lake:
+            of[last] = 0
+        kinds = lakes.endings(net, [lake], of, at_sea)
+        assert not kinds[np.arange(len(net)) != last].any()  # only the last reach of the network is marked
+        return int(kinds[last])
+
+    sea = np.zeros(len(net), dtype=bool)
+    sea[last] = True
+    none = np.zeros(len(net), dtype=bool)
+    assert ending(None) == lakes.ENDING_UNKNOWN and ending(None, in_lake=True) == lakes.ENDING_INLAND_LAKE
+    assert ending(none) == lakes.ENDING_DRY_SINK and ending(none, in_lake=True) == lakes.ENDING_INLAND_LAKE
+    assert ending(sea) == lakes.ENDING_OCEAN and ending(sea, in_lake=True) == lakes.ENDING_OCEAN  # a coastal lagoon

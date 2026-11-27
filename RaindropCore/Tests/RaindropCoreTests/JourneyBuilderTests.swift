@@ -26,7 +26,7 @@ private func journey(from start: Coordinate) async throws -> (Journey, [TracedRe
         #expect(a.reaches.upperBound == b.reaches.lowerBound)
     }
     #expect(journey.stages.last?.reaches.upperBound == path.count)
-    #expect(journey.terminus == .unknown)
+    #expect(journey.terminus == .ocean(name: nil))
 }
 
 @Test func aspenJourneyPassesTheColoradosReservoirs() async throws {
@@ -34,17 +34,17 @@ private func journey(from start: Coordinate) async throws -> (Journey, [TracedRe
     #expect(
         journey.stages.map(\.title) == [
             "Over land", "A tributary of the Roaring Fork River", "Roaring Fork River", "Colorado River",
-            "Lake Powell", "Colorado River", "A lake on the Colorado River", "Colorado River",
-            "Lake Mead", "Colorado River", "Lake Mohave", "Colorado River", "Lake Havasu", "Colorado River",
+            "Lake Powell", "Colorado River", "Lake Mead", "Colorado River", "Lake Mohave", "Colorado River",
+            "Lake Havasu", "Colorado River",
         ])
     let kinds = journey.stages.map(\.kind)
-    #expect(kinds[1] == .stream && kinds[2] == .river && kinds[4] == .reservoir && kinds[6] == .lake)
-    // Lake Powell's outline comes in two pieces 2 km apart, and only one has the name.
-    #expect(Int(journey.stages[4].lengthKm.rounded()) == 211)
-    // A short lake stretch without a name touches Lake Mead and is part of it.
-    #expect(Int(journey.stages[8].lengthKm.rounded()) == 139)
+    #expect(kinds[1] == .stream && kinds[2] == .river && kinds[4] == .reservoir && kinds[6] == .reservoir)
+    // Lake Powell's outline comes in three pieces with 2 km and 9 km of channel between them.
+    #expect(Int(journey.stages[4].lengthKm.rounded()) == 230)
+    #expect(Int(journey.stages[6].lengthKm.rounded()) == 139)
     // The river's last 44 km have no name in the data; the stream order has not changed, so it is still the Colorado.
-    #expect(Int(journey.stages[13].lengthKm.rounded()) == 478)
+    #expect(Int(journey.stages[11].lengthKm.rounded()) == 478)
+    #expect(journey.terminus == .ocean(name: nil))
     #expect(journey.stages.last?.reaches.upperBound == path.count)
     #expect(abs(journey.totalLengthKm - Double(path.reduce(0) { $0 + $1.lengthM }) / 1000) < 1)
 }
@@ -129,21 +129,30 @@ private let origin = Coordinate(latitude: 40, longitude: -111)
     #expect(try titles([reach(nil, order: 6), reach("Jordan River", order: 6)]).count == 2)
 }
 
-@Test func lakePiecesJoinOnlyAcrossAShortGap() throws {
-    func stages(_ gapKm: Double) throws -> [Stage] {
-        let path = [
-            reach("Lake Powell", order: 8, km: 100, lake: true, reservoir: true),
-            reach("Colorado River", order: 8, km: gapKm), reach(nil, order: 8, km: 50, lake: true),
-            reach("Colorado River", order: 8),
-        ]
-        return Journey(origin: origin, landing: try landing(), path: path).stages
+@Test func piecesOfOneLakeJoin() throws {
+    func titles(_ path: [TracedReach]) throws -> [String] {
+        Journey(origin: origin, landing: try landing(), path: path).stages.map(\.title)
     }
-    #expect(try stages(2).map(\.title) == ["Lake Powell", "Colorado River"])
-    #expect(try stages(2)[0].lengthKm == 152 && stages(2)[0].kind == .reservoir && stages(2)[0].reaches == 0..<3)
-    #expect(try stages(9).map(\.title) == ["Lake Powell", "Colorado River", "A lake on the Colorado River", "Colorado River"])
-    // The same holds when the named piece is the lower one.
-    let reversed = [reach(nil, km: 50, lake: true), reach("Bear River", km: 2), reach("Bear Lake", km: 30, lake: true)]
-    #expect(Journey(origin: origin, landing: try landing(), path: reversed).stages.map(\.title) == ["Bear Lake"])
+    func powell(_ km: Double) -> TracedReach { reach("Lake Powell", order: 8, km: km, lake: true, reservoir: true) }
+    func river(_ km: Double) -> TracedReach { reach("Colorado River", order: 8, km: km) }
+    func lake(_ km: Double) -> TracedReach { reach(nil, order: 8, km: km, lake: true) }
+
+    // Short river gaps and unnamed water between pieces of one lake belong to it.
+    let pieces = [powell(100), river(2), powell(50), lake(30), powell(9), river(400)]
+    let journey = Journey(origin: origin, landing: try landing(), path: pieces)
+    #expect(journey.stages.map(\.title) == ["Lake Powell", "Colorado River"])
+    #expect(journey.stages[0].lengthKm == 191 && journey.stages[0].kind == .reservoir && journey.stages[0].reaches == 0..<5)
+    // A real stretch of river between them keeps the pieces apart.
+    #expect(try titles([powell(100), river(12), powell(50)]) == ["Lake Powell", "Colorado River", "Lake Powell"])
+    #expect(try titles([powell(100), river(6), lake(1), river(6), powell(50)]).count == 5)
+
+    // A sliver without a name joins the lake it touches; a long stretch may be another lake.
+    #expect(try titles([river(10), lake(3), powell(100), lake(1), river(10)]) == ["Colorado River", "Lake Powell", "Colorado River"])
+    #expect(
+        try titles([reach("Lake Oahe", km: 300, lake: true), lake(159), reach("Lake Francis Case", km: 150, lake: true)])
+            == ["Lake Oahe", "An unnamed lake", "Lake Francis Case"])
+    // Nothing joins across a river gap to a lake without a name.
+    #expect(try titles([powell(100), river(2), lake(50), river(10)]).count == 4)
 }
 
 @Test func landingOnAHeadwaterAddsItToTheFirstStage() throws {

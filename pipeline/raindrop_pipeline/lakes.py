@@ -4,7 +4,7 @@ The companion file `lakes_NNN.gpkg` has one row per lake: its outline, the
 reach that leaves it (`LINKNO`), whether it is an inland lake with no outflow
 to the sea (`endorheic`), and the reaches that feed it (`inlets`, which can
 list reaches that are not in the streams file). It has no names; `name_lakes`
-takes them from gazetteer points.
+takes them from Natural Earth's named lake outlines, then from gazetteer points.
 
 A reach is "in" a lake when it lies on the way from one of the lake's inlets to
 its outlet and its middle is inside the outline. The network's channels through
@@ -25,8 +25,8 @@ NO_LAKE = -1
 # How a journey ends, stored per reach for the last reach of a network.
 ENDING_UNKNOWN = 0
 ENDING_INLAND_LAKE = 1
-ENDING_OCEAN = 2  # reserved: needs a coastline
-ENDING_DRY_SINK = 3  # reserved: needs a coastline
+ENDING_OCEAN = 2
+ENDING_DRY_SINK = 3  # a basin with no outflow and no lake
 
 
 @dataclass
@@ -106,15 +106,22 @@ def reaches_in_lakes(net: Network, lakes: list[Lake]) -> np.ndarray:
     return lake_of
 
 
-def endings(net: Network, lakes: list[Lake], lake_of: np.ndarray) -> np.ndarray:
+def endings(net: Network, lakes: list[Lake], lake_of: np.ndarray, at_sea: np.ndarray | None = None) -> np.ndarray:
     """ENDING_ value for every reach: set only on the last reach of a network.
 
-    A network that ends inside a lake ends in an inland lake, whatever the
-    file's `endorheic` column says: the water goes no further. Other endings
-    (the sea, or a dry basin) cannot be told apart without a coastline.
+    `at_sea` (bool per reach, from `coast.reaches_the_sea`) marks the networks
+    that end at the coast. Of the others, a network that ends inside a lake
+    ends in an inland lake, whatever the file's `endorheic` column says: the
+    water goes no further. What is left ends in a dry basin. Without `at_sea`
+    only inland lakes are known.
     """
+    last = (net.downstream < 0) & (net.downstream_linkno <= 0)
     kinds = np.zeros(len(net), dtype=np.uint8)
-    kinds[(net.downstream < 0) & (net.downstream_linkno <= 0) & (lake_of != NO_LAKE)] = ENDING_INLAND_LAKE
+    if at_sea is not None:
+        kinds[last] = ENDING_DRY_SINK
+    kinds[last & (lake_of != NO_LAKE)] = ENDING_INLAND_LAKE
+    if at_sea is not None:
+        kinds[last & at_sea] = ENDING_OCEAN
     return kinds
 
 
@@ -153,20 +160,84 @@ def choose_name(candidates: list[tuple[str, int, bool]]) -> tuple[str, bool] | N
     return ranked[0][0], ranked[0][1][1]
 
 
+@dataclass
+class NamedOutline:
+    """A named lake drawn by another source (Natural Earth)."""
+
+    name: str
+    reservoir: bool
+    rings: list[np.ndarray]  # (n, 2) lon/lat degrees
+
+    def __post_init__(self):
+        points = np.concatenate(self.rings)
+        self.west, self.south = points.min(axis=0)
+        self.east, self.north = points.max(axis=0)
+
+
+def load_named_outlines(zip_paths: list[str]) -> list[NamedOutline]:
+    """Named lakes and reservoirs from Natural Earth lake shapefile archives."""
+    from . import shapefile
+
+    outlines = []
+    for path in zip_paths:
+        for feature in shapefile.read_zip(path):
+            name = feature.attributes.get("name")
+            if name and feature.parts:
+                outlines.append(NamedOutline(name, feature.attributes.get("featurecla") == "Reservoir", feature.parts))
+    return outlines
+
+
+def outline_at(outlines: list[NamedOutline], points: np.ndarray) -> np.ndarray:
+    """For every point (lon, lat), the index of the outline that holds it, or -1."""
+    found = np.full(len(points), -1, dtype=np.int32)
+    for number, outline in enumerate(outlines):
+        near = np.flatnonzero(
+            (found < 0) & (points[:, 0] >= outline.west) & (points[:, 0] <= outline.east)
+            & (points[:, 1] >= outline.south) & (points[:, 1] <= outline.north)
+        )
+        if len(near):
+            body = Lake(0, False, [], outline.rings)
+            inside = [i for i in near.tolist() if body.contains(float(points[i, 0]), float(points[i, 1]))]
+            found[inside] = number
+    return found
+
+
 def name_lakes(
     net: Network, lakes: list[Lake], lake_of: np.ndarray,
     point_lonlat: np.ndarray, point_names: list[str], point_alternates: np.ndarray, point_is_reservoir: np.ndarray,
+    outlines: list[NamedOutline] | None = None,
 ) -> tuple[LakeNames, dict[str, int]]:
-    """Give the reaches in each lake the lake's name, from gazetteer lake and reservoir points.
+    """Give the reaches in each lake the lake's name.
 
-    Each polygon of a lake is named on its own, and only polygons with a reach
-    in them are looked at.
+    Each polygon of a lake is a water body named on its own, and only those
+    with a reach in them are looked at.
+
+    Named outlines come first: a reach whose middle lies inside one takes its
+    name, so a chain of reservoirs drawn here as one water body still gets
+    each reservoir's name. The body's other reaches take the name too when
+    all the named ones agree (the outlines are coarse and miss narrow arms).
+
+    A water body that no outline names is named from the gazetteer's lake and
+    reservoir points inside it, by `choose_name`.
     """
     names: list[str] = []
     position: dict[str, int] = {}
     index = np.full(len(net), -1, dtype=np.int32)
     reservoir = np.zeros(len(net), dtype=bool)
-    stats = {"water_bodies": 0, "water_bodies_named": 0, "reaches_in_named_lakes": 0}
+    stats = {"water_bodies": 0, "named_from_outlines": 0, "named_from_points": 0, "reaches_in_named_lakes": 0}
+
+    def give(reaches: list[int], name: str, is_reservoir: bool) -> None:
+        if name not in position:
+            position[name] = len(names)
+            names.append(name)
+        index[reaches] = position[name]
+        reservoir[reaches] = is_reservoir
+
+    in_lake = np.flatnonzero(lake_of != NO_LAKE)
+    outline_of = np.full(len(net), -1, dtype=np.int32)
+    if outlines and len(in_lake):
+        outline_of[in_lake] = outline_at(outlines, np.array([_middle(net, int(reach)) for reach in in_lake]))
+
     order = np.argsort(lake_of, kind="stable")
     starts = np.searchsorted(lake_of[order], np.arange(len(lakes) + 1))
     for number, lake in enumerate(lakes):
@@ -178,6 +249,15 @@ def name_lakes(
             if polygon < 0:
                 continue
             stats["water_bodies"] += 1
+            drawn = sorted({int(outline_of[reach]) for reach in members} - {-1})
+            if drawn:
+                for reach in members:
+                    if outline_of[reach] >= 0:
+                        give([reach], outlines[outline_of[reach]].name, outlines[outline_of[reach]].reservoir)
+                if len({outlines[at].name for at in drawn}) == 1:
+                    give(members, outlines[drawn[0]].name, outlines[drawn[0]].reservoir)
+                stats["named_from_outlines"] += 1
+                continue
             rings = lake.polygons[polygon]
             body = Lake(lake.outlet, lake.endorheic, [], rings)
             west, south = rings[0].min(axis=0)
@@ -188,14 +268,8 @@ def name_lakes(
             )
             inside = [i for i in near.tolist() if body.contains(float(point_lonlat[i, 0]), float(point_lonlat[i, 1]))]
             chosen = choose_name([(point_names[i], int(point_alternates[i]), bool(point_is_reservoir[i])) for i in inside])
-            if chosen is None:
-                continue
-            name, is_reservoir = chosen
-            if name not in position:
-                position[name] = len(names)
-                names.append(name)
-            index[members] = position[name]
-            reservoir[members] = is_reservoir
-            stats["water_bodies_named"] += 1
-            stats["reaches_in_named_lakes"] += len(members)
+            if chosen is not None:
+                give(members, *chosen)
+                stats["named_from_points"] += 1
+    stats["reaches_in_named_lakes"] = int((index >= 0).sum())
     return LakeNames(names, index, reservoir), stats

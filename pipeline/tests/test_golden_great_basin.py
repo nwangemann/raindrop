@@ -99,18 +99,23 @@ def test_tile_journey_matches_source_network(net, name, start, end, waypoints, l
 
 @needs_tiles
 @pytest.mark.parametrize(
-    "start,ends_in_lake,passes_lake",
-    [((-111.891, 40.7608), True, True), ((-108.5506, 39.0639), False, True), ((-116.87, 36.46), False, False)],
-    ids=["Salt Lake City", "Grand Junction", "Furnace Creek"],
+    "start,ending,passes_lake",
+    [
+        ((-111.891, 40.7608), 1, True), ((-108.5506, 39.0639), 2, True), ((-116.87, 36.46), 3, False),
+        ((-116.5453, 33.8303), 1, True), ((-104.9903, 39.7392), 2, False),
+    ],
+    ids=["Salt Lake City", "Grand Junction", "Furnace Creek", "Palm Springs", "Denver"],
 )
-def test_tiles_carry_lakes_and_endings(start, ends_in_lake, passes_lake):
+def test_tiles_carry_lakes_and_endings(start, ending, passes_lake):
+    """Endings: 1 inland lake, 2 the sea, 3 a dry basin (0 when the tiles were built without a coastline)."""
+    ends_in_lake = ending == 1
     from raindrop_pipeline.tiles import TileTracer
 
     tracer = TileTracer(OUT)
     reach_id, _, tile, _ = tracer.snap(*start)
     details = []
     tracer.trace(reach_id, tile, details)
-    assert (details[-1][1] == 1) == ends_in_lake
+    assert details[-1][1] in ((ending, 0) if ending != 1 else (1,))
     assert all(step[1] == 0 for step in details[:-1])
     assert any(step[0] for step in details) == passes_lake
     assert details[-1][0] == ends_in_lake
@@ -125,9 +130,14 @@ def test_tiles_carry_lakes_and_endings(start, ends_in_lake, passes_lake):
             (-106.8175, 39.1911),
             [None, "Roaring Fork River", "Colorado River", "Lake Powell", "Lake Mead", "Lake Mohave", "Lake Havasu", None],
         ),
+        (
+            (-108.50, 45.78),
+            [None, "Yellowstone River", "Missouri River", "Lake Sakakawea", "Lake Oahe", "Lake Francis Case",
+             "Lewis and Clark Lake", "Mississippi River"],
+        ),
         ((-111.891, 40.7608), [None, "Jordan River", "Great Salt Lake"]),
     ],
-    ids=["Denver", "Aspen", "Salt Lake City"],
+    ids=["Denver", "Aspen", "Billings", "Salt Lake City"],
 )
 def test_tiles_carry_names_ready_to_show(start, expected):
     """Skipped in effect when the tiles were built without the name sources: then every name is None."""

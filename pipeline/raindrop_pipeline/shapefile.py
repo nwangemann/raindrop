@@ -1,6 +1,6 @@
 """Minimal shapefile reader using only the standard library and numpy.
 
-Reads line features (PolyLine, with or without Z or M values) and their
+Reads line and polygon features (with or without Z or M values) and their
 attribute table, straight from the `.zip` a provider publishes. A shapefile is
 a set of files with one stem: `.shp` holds the geometry, `.dbf` the attributes
 (one fixed-width text record per feature, in the same order) and `.cpg` the
@@ -16,17 +16,20 @@ from dataclasses import dataclass
 import numpy as np
 
 _NULL = 0
-_POLYLINE_TYPES = {3, 13, 23}  # PolyLine, PolyLineZ, PolyLineM
+# PolyLine, PolyLineZ, PolyLineM, then the same for Polygon. Both are stored the
+# same way: a polygon's parts are its rings, outer rings clockwise and holes
+# counter-clockwise, with no record of which hole belongs to which outer ring.
+_POLYLINE_TYPES = {3, 13, 23, 5, 15, 25}
 
 
 @dataclass
 class Feature:
-    parts: list[np.ndarray]  # each (n, 2) float64: x, y
+    parts: list[np.ndarray]  # each (n, 2) float64: x, y; the parts of a line or the rings of a polygon
     attributes: dict[str, str]
 
 
 def read_shapes(shp: bytes) -> list[list[np.ndarray]]:
-    """The parts of every line in a `.shp` file. A feature with no geometry has no parts."""
+    """The parts of every line, or rings of every polygon, in a `.shp` file. A feature with no geometry has no parts."""
     if len(shp) < 100 or struct.unpack_from(">i", shp, 0)[0] != 9994:
         raise ValueError("not a shapefile")
     shapes = []

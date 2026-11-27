@@ -18,6 +18,8 @@ Sources: the `licenses.md` file at the root of the public `geoglows-v2` bucket; 
 | Lakes and reservoirs | HydroLAKES v1.0 | CC BY 4.0 (stated on its product page) |
 | Lakes (alternative) | GEOGLOWS v2 lakes | As GEOGLOWS above |
 | Names of major rivers (in use) | Natural Earth 10m rivers and lake centerlines, plus its North America supplement; 2 MB and 3 MB from `naciscdn.org/naturalearth/10m/physical/` | Public domain; no attribution required |
+| Names of large lakes and reservoirs (in use) | Natural Earth 10m lakes, plus its North America supplement; 2 MB and 1 MB from the same folder | Public domain; no attribution required |
+| Coastline, to tell a river mouth from an inland end (in use) | Natural Earth 10m coastline; 3 MB from the same folder | Public domain; no attribution required |
 | Names of smaller streams and of lakes (in use) | GeoNames `allCountries.zip` (423 MB): streams, lakes and reservoirs as named points | CC BY 4.0: the app must credit GeoNames |
 | Names (fallback) | OpenStreetMap | ODbL: attribution, and share-alike for data built on it |
 | Base map | Apple MapKit | Apple's terms; attribution is drawn by the map |

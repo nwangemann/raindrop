@@ -17,7 +17,7 @@ A local Swift package holding everything that is not UI. It imports neither Swif
 
 - `Coordinate`: a WGS 84 point with validation and display formatting.
 - `Journey`, `Stage`, `WaterBodyKind`, `Terminus`: the model of a raindrop's path. A journey ends at an ocean or in an inland basin with no outlet.
-- `Journey.init(origin:landing:path:)` (`JourneyBuilder.swift`): turns a traced path into stages, one per water body. Reaches are grouped by name and by lake. A stretch without a name directly below a named river is still that river while the stream order has not risen; a lake piece without a name joins a named lake it touches or lies within 5 km of. A stage that still has no name gets a description from what it leads to ("A tributary of the Colorado River", "A lake on the Ohio River"). A stage is a river or a stream by the words in its name, else by stream order. The journey starts with an overland stage when the drop lands more than 50 m from a stream. Where it ends is known only for inland lakes so far.
+- `Journey.init(origin:landing:path:)` (`JourneyBuilder.swift`): turns a traced path into stages, one per water body. Reaches are grouped by name and by lake. A stretch without a name directly below a named river is still that river while the stream order has not risen; pieces of one named lake join across short gaps, and a sliver of lake without a name joins the named lake it touches. A stage that still has no name gets a description from what it leads to ("A tributary of the Colorado River", "A lake on the Ohio River"). A stage is a river or a stream by the words in its name, else by stream order. The journey starts with an overland stage when the drop lands more than 50 m from a stream. It ends at the sea, in a named inland lake or in a dry basin, as the data files say; the sea is not named yet.
 - `JourneyCursor`: the position within a journey (next, previous, restart). Stepping past either end does nothing.
 
 - `ReachFile`: decodes a tile or trunk file, including each reach's name and lake flags.
@@ -25,7 +25,7 @@ A local Swift package holding everything that is not UI. It imports neither Swif
 
 Stages are tested on two real journeys (Denver to the Mississippi's mouth in five rivers; Aspen down the Colorado through Lakes Powell, Mead, Mohave and Havasu) and on small made-up paths.
 
-Planned here: telling an ocean ending from a dry basin, and naming the sea.
+Planned here: naming the sea a journey ends in.
 
 ## 3. Data pipeline (`pipeline/`) and hosting — started
 

@@ -3,9 +3,11 @@ import Foundation
 extension Journey {
     /// A landing nearer the stream than this has no overland stage.
     static let minimumOverlandKm = 0.05
-    /// A river stretch shorter than this between a named lake and an unnamed
-    /// one is taken as part of the lake: outlines of one lake often come in pieces.
-    static let lakeGapKm = 5.0
+    /// River stretches adding up to less than this between two pieces of one
+    /// lake are taken as part of the lake: lake outlines often come in pieces.
+    static let sameLakeGapKm = 10.0
+    /// A lake piece without a name, shorter than this and touching a named lake, is part of that lake.
+    static let lakeSliverKm = 5.0
     /// Without a name that says otherwise, a channel of this stream order or above is a river.
     static let riverMinimumOrder = 5
 
@@ -14,8 +16,10 @@ extension Journey {
     /// Reaches are grouped by name and by whether they run through a lake, then tidied:
     /// - a stretch without a name directly below a named river, at the same
     ///   stream order, is still that river (no larger river has joined);
-    /// - a lake stretch without a name that touches a named lake, or lies just
-    ///   across a short river gap from it, is part of that lake.
+    /// - what lies between two pieces of one named lake is that lake, unless it
+    ///   is a real stretch of river; so is a sliver of lake without a name at
+    ///   either end of a named lake. A long lake stretch without a name stays
+    ///   separate: it may be another lake.
     ///
     /// What still has no name gets a `context` so it can be described
     /// ("a tributary of the Colorado River").
@@ -126,26 +130,31 @@ extension Journey {
     }
 
     private static func joinLakePieces(_ legs: inout [Leg]) {
-        func isNamedLake(_ index: Int) -> Bool {
-            legs.indices.contains(index) && legs[index].isInLake && legs[index].name != nil
-        }
-        func isShortGap(_ index: Int) -> Bool {
-            legs.indices.contains(index) && !legs[index].isInLake && legs[index].lengthM < lakeGapKm * 1000
-        }
         func adopt(_ index: Int, from lake: Int) {
             legs[index].name = legs[lake].name
             legs[index].isInLake = true
             legs[index].isReservoir = legs[lake].isReservoir
         }
-        for step in [-1, 1] {
-            let order = step == -1 ? Array(legs.indices) : Array(legs.indices.reversed())
-            for index in order where legs[index].isInLake && legs[index].name == nil {
-                if isNamedLake(index + step) {
-                    adopt(index, from: index + step)
-                } else if isShortGap(index + step), isNamedLake(index + 2 * step) {
-                    adopt(index + step, from: index + 2 * step)
-                    adopt(index, from: index + 2 * step)
-                }
+        // Whatever lies between two pieces of one lake is that lake, unless it is a real stretch of river.
+        for first in legs.indices where legs[first].isInLake && legs[first].name != nil {
+            var riverM = 0.0
+            var next = first + 1
+            while next < legs.count, legs[next].name == nil || !legs[next].isInLake {
+                if !legs[next].isInLake { riverM += legs[next].lengthM }
+                next += 1
+            }
+            guard next < legs.count, next > first + 1, legs[next].name == legs[first].name,
+                riverM < sameLakeGapKm * 1000
+            else { continue }
+            for between in (first + 1)..<next { adopt(between, from: first) }
+        }
+        // A sliver without a name at either end of a named lake.
+        for index in legs.indices
+        where legs[index].isInLake && legs[index].name == nil && legs[index].lengthM < lakeSliverKm * 1000 {
+            for neighbour in [index - 1, index + 1]
+            where legs.indices.contains(neighbour) && legs[neighbour].isInLake && legs[neighbour].name != nil {
+                adopt(index, from: neighbour)
+                break
             }
         }
     }

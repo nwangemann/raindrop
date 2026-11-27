@@ -58,8 +58,13 @@ private let denver = Coordinate(latitude: 39.7392, longitude: -104.9903)
     // Lakes and endings, as counted by the pipeline for the same file.
     #expect((0..<trunk.count).count { trunk.isInLake($0) } == 1958)
     let endings = (0..<trunk.count).filter { trunk.ending($0) != nil }
-    #expect(endings.map { trunk.ids[$0] } == [760_084_906])
-    #expect(endings.allSatisfy { trunk.ending($0) == .inlandLake && trunk.downstream[$0] == ReachFile.noDownstream })
+    #expect(endings.allSatisfy { trunk.downstream[$0] == ReachFile.noDownstream })
+    #expect(endings.filter { trunk.ending($0) == .inlandLake }.map { trunk.ids[$0] } == [760_084_906])
+    // The Mississippi's mouth and three other large rivers on the Gulf coast.
+    #expect(
+        endings.filter { trunk.ending($0) == .ocean }.map { trunk.ids[$0] }
+            == [760_021_611, 760_061_521, 760_071_454, 760_091_453])
+    #expect(endings.count == 5)
     #expect(trunk.orders.max() == 9)
 }
 
@@ -67,9 +72,12 @@ private let denver = Coordinate(latitude: 39.7392, longitude: -104.9903)
     let trunk = try await FixtureSource().trunk(region: 703)
     #expect((0..<trunk.count).count { trunk.isInLake($0) } == 710)
     let endings = (0..<trunk.count).filter { trunk.ending($0) != nil }
-    #expect(endings.count == 5)
-    #expect(endings.allSatisfy { trunk.ending($0) == .inlandLake && trunk.isInLake($0) })
-    #expect(endings.map { trunk.ids[$0] }.contains(710_504_497))
+    let lakeEndings = endings.filter { trunk.ending($0) == .inlandLake }
+    #expect(lakeEndings.count == 5 && lakeEndings.allSatisfy { trunk.isInLake($0) })
+    #expect(lakeEndings.map { trunk.ids[$0] }.contains(710_504_497))
+    // The Colorado reaches the sea; sixteen large rivers end in dry basins.
+    #expect(endings.filter { trunk.ending($0) == .ocean }.map { trunk.ids[$0] }.contains(710_431_167))
+    #expect(endings.count { trunk.ending($0) == .ocean } == 3 && endings.count { trunk.ending($0) == .dryBasin } == 16)
 }
 
 @Test func denverJourneyMatchesPipelineReference() async throws {
@@ -98,10 +106,10 @@ private let denver = Coordinate(latitude: 39.7392, longitude: -104.9903)
     // Stream order never falls on the way down.
     #expect(zip(path, path.dropFirst()).allSatisfy { $0.order <= $1.order })
 
-    // The Missouri's reservoirs lie upstream of where this journey joins it, and
-    // the data cannot yet tell that the journey ends in the sea.
+    // The Missouri's reservoirs lie upstream of where this journey joins it.
     #expect(path.count { $0.isInLake } == 0)
-    #expect(path.last?.ending == nil)
+    #expect(path.last?.ending == .ocean)
+    #expect(path.dropLast().allSatisfy { $0.ending == nil })
 
     // One tile and the trunk: nothing else was read.
     #expect(await source.requests == ["tiles/-105/39.bin", "trunk/714.bin"])
