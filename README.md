@@ -2,11 +2,11 @@
 
 Tap any point on Earth and follow a raindrop from where it lands to where it ends: the streams, tributaries, rivers and lakes it passes through on the way to the ocean.
 
-An educational iOS app for curious adults. Status: **early scaffold**. The globe, splash screen and tap-to-drop work; tracing the journey is not built yet.
+An educational iOS app for curious adults. Status: **early scaffold**. The globe, splash screen and tap-to-drop work; tracing works in the offline data pipeline (verified on the Mississippi basin) but is not in the app yet.
 
 ## How it works (planned)
 
-1. An offline data pipeline turns a global river network into compact per-basin files, where every river segment knows the segment it flows into.
+1. An offline data pipeline turns a global river network into small tiles plus a trunk file of large rivers per region. Every river segment knows the segment it flows into.
 2. Those files are served as static assets. There is no backend.
 3. The app finds the segment nearest the tapped point and follows the chain downstream, grouping segments into named stages.
 

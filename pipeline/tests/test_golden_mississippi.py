@@ -41,7 +41,8 @@ JOURNEYS = [
     (
         "Denver via South Platte, Platte, Missouri",
         (-104.9903, 39.7392),
-        [(-100.76, 41.13), (-95.93, 41.26), (-94.58, 39.10), (-90.19, 38.63), (-90.05, 35.15)],
+        # North Platte, the Platte's mouth at Plattsmouth (south of Omaha), Kansas City, St. Louis, Memphis.
+        [(-100.76, 41.13), (-95.88, 41.05), (-94.58, 39.10), (-90.19, 38.63), (-90.05, 35.15)],
         (3200, 4600),
     ),
     (

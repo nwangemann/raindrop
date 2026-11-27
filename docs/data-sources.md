@@ -1,6 +1,6 @@
 # Data sources
 
-**Status: under evaluation.** No dataset is downloaded or bundled yet. Licences below were read from the providers' own documents on 2026-11-27.
+**Status: river network chosen (GEOGLOWS v2, see ADR 2) and verified on one region; lakes and names still candidates.** Nothing is bundled in the app yet. Licences below were read from the providers' own documents on 2026-11-27.
 
 ## River network (needs downstream links)
 
@@ -21,6 +21,10 @@ Sources: the `licenses.md` file at the root of the public `geoglows-v2` bucket; 
 | Names of smaller streams | GeoNames (hydrographic features as named points) | CC BY 4.0 |
 | Names (fallback) | OpenStreetMap | ODbL: attribution, and share-alike for data built on it |
 | Base map | Apple MapKit | Apple's terms; attribution is drawn by the map |
+
+## What the river data looks like
+
+Measured on region 714 (the Mississippi basin): 223,906 reaches, stream orders 2 to 9 (the smallest headwater channels are not in the data), 91 million vertices, 829,000 km of channel. Every reach leads to an outlet and there are no cycles. The companion lakes file marks 314 lakes with the reaches that run through them and their outlet; it has no lake names.
 
 ## Known limits of this approach
 

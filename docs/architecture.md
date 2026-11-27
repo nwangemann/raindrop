@@ -19,13 +19,13 @@ A local Swift package holding everything that is not UI. It imports neither Swif
 - `Journey`, `Stage`, `WaterBodyKind`, `Terminus`: the model of a raindrop's path. A journey ends at an ocean or in an inland basin with no outlet.
 - `JourneyCursor`: the position within a journey (next, previous, restart). Stepping past either end does nothing.
 
-Planned here: decoding basin files, snapping a point to the nearest river segment, tracing downstream, and grouping segments into stages.
+Planned here: decoding tile and trunk files, snapping a point to the nearest river segment, tracing downstream, and grouping segments into stages.
 
 ## 3. Data pipeline (`pipeline/`) and hosting — started
 
-Python with numpy only. So far: a GeoPackage reader (`gpkg.py`), the reach graph with snapping and downstream tracing (`network.py`), and polyline simplification and compact encoding (`encode.py`). The file format the app will read is not designed yet.
+Python with numpy only. So far: a GeoPackage reader (`gpkg.py`), the reach graph with snapping and downstream tracing (`network.py`), and polyline simplification and compact encoding (`encode.py`). Tracing is verified on the Mississippi region against known journeys (for example Denver to the Gulf of Mexico: 864 reaches, 4,153 km).
 
-The pipeline builds compact per-basin files from public hydrography datasets and uploads them as static files. The app downloads only the basin it needs. See [data-sources.md](data-sources.md).
+The published layout is one-degree tiles for the reaches near a point plus one trunk file of large rivers per region; see [ADR 3](adr/0003-data-file-layout.md). The tile and trunk writers, and the byte-level format, are not built yet. Sources are in [data-sources.md](data-sources.md).
 
 ## Rules
 
