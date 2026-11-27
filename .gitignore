@@ -1,0 +1,21 @@
+# Process notes stay local
+/dev/
+
+# Xcode and Swift
+build/
+.build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.swiftpm/
+
+# Data pipeline downloads and outputs
+/pipeline/data/
+/pipeline/out/
+.venv/
+__pycache__/
+
+# Misc
+.DS_Store
+.env*
+!.env.example

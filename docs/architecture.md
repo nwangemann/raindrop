@@ -1,0 +1,31 @@
+# Architecture
+
+Raindrop has three parts. Only the first two exist in any form today; this page marks what is built and what is planned.
+
+## 1. App (`Raindrop/`) — scaffolded
+
+SwiftUI, MapKit, Swift 6 language mode. No third-party dependencies.
+
+- `RaindropApp` → `RootView`: shows `SplashView` over the globe, then fades it out. The system launch screen uses the same background colour, so there is no flash between launch, splash and globe.
+- `GlobeView`: a MapKit globe. A tap is converted to a coordinate and marked as the raindrop. Reset clears it and returns the camera home.
+
+The Xcode project uses a file-system-synchronized group for `Raindrop/`, so new source files are picked up without editing the project file.
+
+## 2. Core (`RaindropCore/`) — started
+
+A local Swift package holding everything that is not UI. It imports neither SwiftUI nor MapKit, so it is tested on the host with `swift test`, without a simulator.
+
+- `Coordinate`: a WGS 84 point with validation and display formatting.
+- `Journey`, `Stage`, `WaterBodyKind`, `Terminus`: the model of a raindrop's path. A journey ends at an ocean or in an inland basin with no outlet.
+- `JourneyCursor`: the position within a journey (next, previous, restart). Stepping past either end does nothing.
+
+Planned here: decoding basin files, snapping a point to the nearest river segment, tracing downstream, and grouping segments into stages.
+
+## 3. Data pipeline and hosting — planned
+
+An offline pipeline builds compact per-basin files from public hydrography datasets and uploads them as static files. The app downloads only the basin it needs. See [data-sources.md](data-sources.md).
+
+## Rules
+
+- Logic goes in `RaindropCore` with tests; views stay thin.
+- No dependency is added without an ADR in `docs/adr/`.
