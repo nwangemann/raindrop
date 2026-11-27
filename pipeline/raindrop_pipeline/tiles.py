@@ -70,7 +70,7 @@ def trunk_path(root: str, region: int) -> str:
     return os.path.join(root, "trunk", f"{region}.bin")
 
 
-def _subset(net: Network, lines, branch_lines, indexes: np.ndarray, kind: int, region: int, origin, in_lake, ending) -> Reaches:
+def _subset(net: Network, lines, branch_lines, indexes: np.ndarray, kind: int, region: int, origin, marks: dict) -> Reaches:
     downstream = np.where(
         net.downstream[indexes] == NO_LINK,
         np.where(net.downstream_linkno[indexes] > 0, net.downstream_linkno[indexes], NO_DOWNSTREAM),
@@ -90,13 +90,14 @@ def _subset(net: Network, lines, branch_lines, indexes: np.ndarray, kind: int, r
         lengths_m=np.round(net.length_m[indexes]).astype(np.int64),
         lines=[lines[i] for i in indexes.tolist()],
         branches=branches,
-        in_lake=None if in_lake is None else in_lake[indexes],
-        ending=None if ending is None else ending[indexes],
+        names=marks.get("names") or [],
+        **{key: marks[key][indexes] for key in ("in_lake", "ending", "name_index", "reservoir") if marks.get(key) is not None},
     )
 
 
 def write_region(
-    net: Network, region: int, root: str, in_lake: np.ndarray | None = None, ending: np.ndarray | None = None
+    net: Network, region: int, root: str, in_lake: np.ndarray | None = None, ending: np.ndarray | None = None,
+    names: list[str] | None = None, name_index: np.ndarray | None = None, reservoir: np.ndarray | None = None,
 ) -> dict:
     """Write all tiles and the trunk for one region. Returns size statistics.
 
@@ -109,8 +110,11 @@ def write_region(
     built into one folder in any order, and rebuilt.
 
     `in_lake` (bool per reach) and `ending` (a `lakes.ENDING_` value per
-    reach) are stored with each reach when given.
+    reach) are stored with each reach when given. So are names (`name_index`
+    per reach into `names`, or `container.NO_NAME`) and `reservoir` (bool per
+    reach, for reaches in a lake). Each file holds only the names it uses.
     """
+    marks = {"in_lake": in_lake, "ending": ending, "names": names, "name_index": name_index, "reservoir": reservoir}
     lines = simplified_lines(net)
     branch_lines = simplified_branches(net)
     members: dict[tuple[int, int], list[int]] = {}
@@ -125,7 +129,7 @@ def write_region(
     shared = 0
     for tile, indexes in members.items():
         origin = (tile[0] * UNITS_PER_DEGREE, tile[1] * UNITS_PER_DEGREE)
-        reaches = _subset(net, lines, branch_lines, np.array(indexes), KIND_TILE, region, origin, in_lake, ending)
+        reaches = _subset(net, lines, branch_lines, np.array(indexes), KIND_TILE, region, origin, marks)
         path = tile_path(root, tile)
         if os.path.exists(path):
             with open(path, "rb") as handle:
@@ -143,7 +147,7 @@ def write_region(
     trunk_indexes = np.flatnonzero(net.order >= TRUNK_MIN_ORDER)
     starts = np.array([lines[i][0] for i in trunk_indexes.tolist()])
     origin = tuple(int(v) for v in starts.min(axis=0))
-    trunk = container.write(_subset(net, lines, None, trunk_indexes, KIND_TRUNK, region, origin, in_lake, ending))
+    trunk = container.write(_subset(net, lines, None, trunk_indexes, KIND_TRUNK, region, origin, marks))
     os.makedirs(os.path.dirname(trunk_path(root, region)), exist_ok=True)
     with open(trunk_path(root, region), "wb") as handle:
         handle.write(trunk)
@@ -241,7 +245,7 @@ class TileTracer:
     def trace(self, reach_id: int, tile: Reaches, details: list | None = None) -> list[tuple[int, int, int, np.ndarray]]:
         """Follow a reach downstream. Returns (id, order, length m, line) per reach.
 
-        If `details` is a list, (in lake, ending) is appended to it for each reach.
+        If `details` is a list, (in lake, ending, name, reservoir) is appended to it for each reach.
         """
         path = []
         source, position = tile, tile.index_of(reach_id)
@@ -256,7 +260,9 @@ class TileTracer:
             line = source.lines[position]
             path.append((current, int(source.orders[position]), int(source.lengths_m[position]), line))
             if details is not None:
-                details.append((bool(source.in_lake[position]), int(source.ending[position])))
+                details.append(
+                    (bool(source.in_lake[position]), int(source.ending[position]), source.name_of(position), bool(source.reservoir[position]))
+                )
             nxt = int(source.downstream[position])
             if nxt == NO_DOWNSTREAM:
                 return path

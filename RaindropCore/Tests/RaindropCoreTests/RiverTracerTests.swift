@@ -5,9 +5,9 @@ import Testing
 
 /// Serves the real files in `Fixtures/`, built by the pipeline, and records what
 /// was asked for: the tile around Denver, a tile on the Continental Divide that
-/// holds reaches of two regions, and the trunks of both regions (714 is the
-/// Mississippi, 703 the Colorado).
-private actor FixtureSource: ReachFileSource {
+/// holds reaches of two regions, the tile west of it, and the trunks of both
+/// regions (714 is the Mississippi, 703 the Colorado).
+actor FixtureSource: ReachFileSource {
     private(set) var requests: [String] = []
     private var cache: [String: ReachFile] = [:]
 
@@ -124,29 +124,56 @@ private let denver = Coordinate(latitude: 39.7392, longitude: -104.9903)
 }
 
 /// East of the divide the water heads for the Mississippi, west of it for the
-/// Colorado. Both journeys leave the fixture tile on small streams, so they
-/// stop at a reach in a tile the fixtures lack; what matters here is which
-/// trunk each one asked for.
+/// Colorado. The eastern journey leaves the fixture tiles on a small stream, so
+/// it stops at a reach the fixtures lack; the western one runs to the end of
+/// the Colorado. What matters here is which trunk each one asked for.
 @Test(arguments: [
     (Coordinate(latitude: 39.22588, longitude: -106.43922), Int64(760_004_201), Int64(760_663_164), 714),
-    (Coordinate(latitude: 39.78311, longitude: -106.71989), Int64(710_454_566), Int64(710_922_797), 703),
+    (Coordinate(latitude: 39.78311, longitude: -106.71989), Int64(710_454_566), nil, 703),
 ])
 func journeyFromTheDivideAsksOnlyForItsOwnTrunk(
-    start: Coordinate, reach: Int64, firstReachOutsideTile: Int64, region: Int
+    start: Coordinate, reach: Int64, firstReachOutsideFixtures: Int64?, region: Int
 ) async throws {
     let source = FixtureSource()
     let tracer = RiverTracer(source: source)
     let landing = try await tracer.land(at: start)
     #expect(landing.reachID == reach)
-    await #expect(throws: TraceError.reachNotFound(firstReachOutsideTile)) {
-        try await tracer.trace(from: landing)
+    if let firstReachOutsideFixtures {
+        await #expect(throws: TraceError.reachNotFound(firstReachOutsideFixtures)) {
+            try await tracer.trace(from: landing)
+        }
+    } else {
+        let path = try await tracer.trace(from: landing)
+        #expect(path.first?.name == "Alkali Creek" && path.contains { $0.name == "Lake Mead" && $0.isInReservoir })
     }
-    #expect(await source.requests == ["tiles/-107/39.bin", "trunk/\(region).bin"])
+    let requests = await source.requests
+    #expect(requests.first == "tiles/-107/39.bin")
+    #expect(requests.filter { $0.hasPrefix("trunk") } == ["trunk/\(region).bin"])
 }
 
 /// A file with one reach (id 5, no downstream, length 100 m, a one-point line) and the given order byte.
-private func oneReachFile(orderByte: UInt8) -> Data {
-    Data([0x52, 0x44, 0x52, 0x50, 4, 1, 1, 0xCA, 0x02] + [0, 0, 0, 0, 0, 0, 0, 0] + [1, 5, 0, orderByte, 100, 1, 2, 2, 0])
+private func oneReachFile(orderByte: UInt8, names: [UInt8] = [0], nameIndex: UInt8 = 0) -> Data {
+    Data(
+        [0x52, 0x44, 0x52, 0x50, 5, 1, 1, 0xCA, 0x02] + [0, 0, 0, 0, 0, 0, 0, 0] + [1, 5, 0, orderByte, 100]
+            + names + [nameIndex] + [1, 2, 2, 0]
+    )
+}
+
+@Test func readsNamesAndTheReservoirFlag() throws {
+    let table: [UInt8] = [2, 3] + Array("Río".utf8).prefix(3) + [4] + Array("Río".utf8)
+    let named = try ReachFile(data: oneReachFile(orderByte: 7 | 0x90, names: table, nameIndex: 2))
+    #expect(named.names == ["Rí", "Río"] && named.name(0) == "Río")
+    #expect(named.isInLake(0) && named.isInReservoir(0))
+    let plain = try ReachFile(data: oneReachFile(orderByte: 7 | 0x10))
+    #expect(plain.names.isEmpty && plain.name(0) == nil && !plain.isInReservoir(0))
+    // The reservoir bit means nothing outside a lake.
+    #expect(try !ReachFile(data: oneReachFile(orderByte: 7 | 0x80)).isInReservoir(0))
+    #expect(throws: ReachFile.DecodeError.invalid("name index")) {
+        try ReachFile(data: oneReachFile(orderByte: 7, names: table, nameIndex: 3))
+    }
+    #expect(throws: ReachFile.DecodeError.invalid("name")) {
+        try ReachFile(data: oneReachFile(orderByte: 7, names: [1, 1, 0xFF], nameIndex: 1))
+    }
 }
 
 @Test func orderByteCarriesLakeFlagAndEnding() throws {
@@ -173,10 +200,10 @@ private func oneReachFile(orderByte: UInt8) -> Data {
 
 @Test func rejectsRegionIndexOutOfRange() throws {
     // Two regions, one reach (id 5, no downstream, order 2) whose region index is 2.
-    var bytes: [UInt8] = [0x52, 0x44, 0x52, 0x50, 4, 0, 2, 0xCA, 0x02, 0xBF, 0x02]
+    var bytes: [UInt8] = [0x52, 0x44, 0x52, 0x50, 5, 0, 2, 0xCA, 0x02, 0xBF, 0x02]
     bytes += [0, 0, 0, 0, 0, 0, 0, 0]  // origin
     bytes += [1, 5, 0, 2]  // count, id, link, order
-    let tail: [UInt8] = [100, 1, 2, 2, 0]  // length, one-point line, no branches
+    let tail: [UInt8] = [100, 0, 0, 1, 2, 2, 0]  // length, no names, no name, one-point line, no branches
     #expect(throws: ReachFile.DecodeError.invalid("region index")) { try ReachFile(data: Data(bytes + [2] + tail)) }
     let file = try ReachFile(data: Data(bytes + [1] + tail))
     #expect(file.region(of: 0) == 703)

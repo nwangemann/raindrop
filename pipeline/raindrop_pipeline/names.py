@@ -515,3 +515,72 @@ def name_reaches(net: Network, lines: NamedLines, stream_lonlat: np.ndarray, str
     chains = main_chains(net)
     line_names = smooth_along_chains(net, vote_names(net, lines), chains)
     return match_points(net, line_names, lines, stream_lonlat, stream_names, chains=chains)
+
+
+# Words that already say a name is a watercourse; a bare name without one gets "River".
+WATER_WORDS = GENERIC_WORDS - frozenset("the de del la le el of".split()) | frozenset(
+    "bayou slough wadi oued nahr draw gulch prong kill".split()
+)
+
+
+def full_line_names(zip_paths: list[str]) -> dict[str, str]:
+    """Full names for line names, where an archive has them: "Platte" -> "Platte River".
+
+    Only the North America archive has a `name_full` column. A full name is
+    used when it is the same river by `same_river`; the most common one wins
+    ("Colorado" is "Colorado River" far more often than "Rio Colorado").
+    """
+    from collections import Counter
+
+    from . import shapefile
+
+    seen: dict[str, Counter] = {}
+    for path in zip_paths:
+        for feature in shapefile.read_zip(path):
+            name, full = feature.attributes.get("name"), feature.attributes.get("name_full")
+            if name and full and full != name and same_river(name, full):
+                seen.setdefault(name, Counter())[full] += 1
+    return {name: counts.most_common(1)[0][0] for name, counts in seen.items()}
+
+
+def display_name(line_name: str, full_names: dict[str, str]) -> str:
+    """A line's name as shown to a person: its full name if known, else with "River" added when no word says what it is."""
+    if line_name in full_names:
+        return full_names[line_name]
+    if any(word in WATER_WORDS for word in _words(line_name)):
+        return line_name
+    return line_name + " River"
+
+
+def labels(
+    river: ReachNames, full_names: dict[str, str], in_lake: np.ndarray | None = None,
+    lake_names: list[str] | None = None, lake_index: np.ndarray | None = None,
+) -> tuple[list[str], np.ndarray]:
+    """The name stored with each reach: (names, index per reach or NO_NAME).
+
+    A name that came from a line alone is shown by `display_name`. A reach in
+    a lake carries the lake's name, or none: the river's name does not apply
+    to the open water.
+    """
+    names: list[str] = []
+    position: dict[str, int] = {}
+
+    def place(name: str) -> int:
+        if name not in position:
+            position[name] = len(names)
+            names.append(name)
+        return position[name]
+
+    shown = [place(display_name(name, full_names)) for name in river.names]
+    plain = [place(name) for name in river.names]
+    index = np.full(len(river.index), NO_NAME, dtype=np.int32)
+    named = river.index != NO_NAME
+    from_line = named & (river.source == SOURCE_LINE)
+    index[from_line] = np.array(shown, dtype=np.int32)[river.index[from_line]]
+    index[named & ~from_line] = np.array(plain, dtype=np.int32)[river.index[named & ~from_line]]
+    if in_lake is not None:
+        index[in_lake] = NO_NAME
+        if lake_names is not None and lake_index is not None:
+            lake_position = np.array([place(name) for name in lake_names] + [NO_NAME], dtype=np.int32)
+            index[in_lake] = lake_position[lake_index[in_lake]]
+    return names, index

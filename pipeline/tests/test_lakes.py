@@ -111,3 +111,48 @@ def test_great_basin_lakes():
     # Furnace Creek ends in Death Valley: a dry basin, no lake.
     _, death_valley, ending = journey(-116.87, 36.46)
     assert death_valley == [] and ending == lakes.ENDING_UNKNOWN
+
+
+def test_polygon_at_tells_water_bodies_of_one_lake_apart():
+    upper, lower = [box(0, 0, 1, 1)], [box(2, 0, 3, 1), box(2.4, 0.4, 2.6, 0.6)]
+    lake = Lake(outlet=1, endorheic=False, inlets=[], rings=upper + lower, polygons=[upper, lower])
+    assert lake.polygon_at(0.5, 0.5) == 0 and lake.polygon_at(2.2, 0.5) == 1
+    assert lake.polygon_at(2.5, 0.5) == -1 and lake.polygon_at(1.5, 0.5) == -1
+    assert Lake(outlet=1, endorheic=False, inlets=[], rings=upper).polygon_at(0.5, 0.5) == 0
+
+
+@pytest.mark.parametrize(
+    "candidates,expected",
+    [
+        ([], None),
+        ([("Franklin Lake", 0, False)], ("Franklin Lake", False)),
+        ([("Lake Mohave", 0, True), ("Lake Mohave", 0, False)], ("Lake Mohave", True)),  # one name, listed twice
+        ([("Lake Powell", 3, True), ("Ticaboo Reservoir", 0, True)], ("Lake Powell", True)),
+        ([("Great Salt Lake", 86, False), ("Farmington Lake", 2, False), ("Widgeon Lake", 0, True)], ("Great Salt Lake", False)),
+        ([("Wheeler Lake", 4, True), ("Pickwick Lake", 3, True), ("Wilson Lake", 2, True)], None),  # a chain of reservoirs
+        ([("Strawberry Reservoir", 0, True), ("Soldier Creek Reservoir", 0, True)], None),
+    ],
+)
+def test_choose_name_needs_a_clear_winner(candidates, expected):
+    assert lakes.choose_name(candidates) == expected
+
+
+def test_name_lakes_names_each_water_body_from_the_points_inside_it():
+    net, outline = lake_on_a_river()
+    far = box(11.0, -1.0, 11.5, 1.0)  # a second polygon of the same lake, with no reach in it
+    lake = Lake(outlet=105, endorheic=False, inlets=[102], rings=[outline, far], polygons=[[outline], [far]])
+    lake_of = lakes.reaches_in_lakes(net, [lake])
+    points = np.array([(10.0 + 15 * KM, 0.0), (10.0 + 12 * KM, 2 * KM), (10.0 + 40 * KM, 0.0), (11.2, 0.0)])
+    result, stats = lakes.name_lakes(
+        net, [lake], lake_of, points, ["Long Reservoir", "Drowned Pond", "Elsewhere Lake", "Far Lake"],
+        np.array([5, 0, 9, 9]), np.array([True, False, False, False]),
+    )
+    named = sorted(int(reach) for reach, at in zip(net.linkno, result.index) if at >= 0)
+    assert named == [102, 103, 104] and result.names == ["Long Reservoir"]
+    assert sorted(int(reach) for reach, flag in zip(net.linkno, result.reservoir) if flag) == [102, 103, 104]
+    assert stats == {"water_bodies": 1, "water_bodies_named": 1, "reaches_in_named_lakes": 3}
+    # Two equally known points: no name.
+    result, stats = lakes.name_lakes(
+        net, [lake], lake_of, points[:2], ["A", "B"], np.array([1, 1]), np.array([False, False])
+    )
+    assert (result.index == -1).all() and stats["water_bodies_named"] == 0

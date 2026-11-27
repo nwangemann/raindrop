@@ -190,12 +190,19 @@ def test_lake_and_ending_flags_reach_tiles_trunk_and_tracer(tmp_path):
     net = network()  # reaches 10, 11, 12, 13, 14
     in_lake = np.array([False, True, True, False, False])
     ending = np.array([0, 0, 0, 1, 0], dtype=np.uint8)
-    tiles.write_region(net, 714, str(tmp_path), in_lake, ending)
-    assert read_tile(str(tmp_path), (-101, 40)).in_lake.tolist() == [False, True]
+    names = ["Unused River", "Lake Long", "Plum Creek"]
+    name_index = np.array([2, 1, 1, -1, 2], dtype=np.int32)
+    reservoir = np.array([False, True, True, False, False])
+    tiles.write_region(net, 714, str(tmp_path), in_lake, ending, names, name_index, reservoir)
+    first = read_tile(str(tmp_path), (-101, 40))
+    assert first.in_lake.tolist() == [False, True]
+    assert first.names == ["Lake Long", "Plum Creek"]  # only the names this tile uses
     tracer = tiles.TileTracer(str(tmp_path))
     reach, _, tile, _ = tracer.snap(-100.5, 40.5)
     details = []
     path = tracer.trace(reach, tile, details)
     assert [step[0] for step in path] == [10, 11, 12, 13]
     # Reaches 12 and 13 are read from the trunk.
-    assert details == [(False, 0), (True, 0), (True, 0), (False, 1)]
+    assert details == [
+        (False, 0, "Plum Creek", False), (True, 0, "Lake Long", True), (True, 0, "Lake Long", True), (False, 1, None, False),
+    ]

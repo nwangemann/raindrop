@@ -13,6 +13,18 @@ public enum Terminus: Hashable, Sendable, Codable {
     case ocean(name: String?)
     /// A basin with no outlet to the sea (for example the Great Basin or the Caspian).
     case inlandBasin(name: String?)
+    /// The data does not say how the journey ends.
+    case unknown
+}
+
+/// What is known about a water body that has no name of its own.
+public enum StageContext: Hashable, Sendable, Codable {
+    /// A stream or river that leads to this named river or stream.
+    case tributaryOf(String)
+    /// A stream or river that leads to this named lake.
+    case flowsInto(String)
+    /// A lake on this named river.
+    case on(String)
 }
 
 /// One leg of the journey: a single named (or unnamed) water body.
@@ -21,12 +33,49 @@ public struct Stage: Identifiable, Hashable, Sendable, Codable {
     public var name: String?
     public var kind: WaterBodyKind
     public var lengthKm: Double
+    /// For a water body without a name: the named water it belongs with.
+    public var context: StageContext?
+    /// The reaches of the traced path that make up this stage. Empty for the overland stage.
+    public var reaches: Range<Int>
+    /// True if the stage begins along the headwater stream the drop landed on, before its first reach.
+    public var startsOnBranch: Bool
 
-    public init(id: Int, name: String?, kind: WaterBodyKind, lengthKm: Double) {
+    public init(
+        id: Int, name: String?, kind: WaterBodyKind, lengthKm: Double, context: StageContext? = nil,
+        reaches: Range<Int> = 0..<0, startsOnBranch: Bool = false
+    ) {
         self.id = id
         self.name = name
         self.kind = kind
         self.lengthKm = lengthKm
+        self.context = context
+        self.reaches = reaches
+        self.startsOnBranch = startsOnBranch
+    }
+
+    /// What to call the stage: its name, or a description built from what is known.
+    public var title: String {
+        if let name { return name }
+        switch (kind, context) {
+        case (.overland, _): return "Over land"
+        case (.lake, .on(let river)), (.reservoir, .on(let river)): return "A lake on \(Self.withArticle(river))"
+        case (.lake, _): return "An unnamed lake"
+        case (.reservoir, _): return "An unnamed reservoir"
+        case (_, .tributaryOf(let river)): return "A tributary of \(Self.withArticle(river))"
+        case (.river, .flowsInto(let lake)): return "A river that flows into \(Self.withArticle(lake))"
+        case (_, .flowsInto(let lake)): return "A stream that flows into \(Self.withArticle(lake))"
+        case (.river, _): return "An unnamed river"
+        default: return "An unnamed stream"
+        }
+    }
+
+    /// "the Colorado River", "the Salton Sea", "the Rio Grande"; but "Cherry Creek" and "Lake Powell".
+    static func withArticle(_ name: String) -> String {
+        let words = name.split(separator: " ").map { $0.lowercased() }
+        let takesArticle =
+            ["river", "sea", "ocean", "gulf", "canal"].contains(words.last ?? "")
+            || ["rio", "río"].contains(words.first ?? "")
+        return takesArticle ? "the \(name)" : name
     }
 }
 

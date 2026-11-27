@@ -196,3 +196,41 @@ def test_rejects_order_or_ending_too_large_for_its_bits():
     bad.ending = np.array([4, 0, 0], dtype=np.uint8)
     with pytest.raises(ValueError):
         container.write(bad)
+
+
+def named_sample() -> Reaches:
+    reaches = sample()  # ids 300, 100, 200 before sorting
+    reaches.names = ["Río Niño", "Never Used", "Lake Long"]
+    reaches.name_index = np.array([2, container.NO_NAME, 0], dtype=np.int32)
+    reaches.in_lake = np.array([True, False, False])
+    reaches.reservoir = np.array([True, False, True])  # the last is not in a lake: not stored
+    return reaches
+
+
+def test_names_round_trip_and_unused_names_are_dropped():
+    data = container.write(named_sample())
+    back = container.read(data)
+    assert back.names == ["Lake Long", "Río Niño"]
+    assert [back.name_of(i) for i in range(3)] == [None, "Río Niño", "Lake Long"]
+    assert back.reservoir.tolist() == [False, False, True]
+    assert b"Never Used" not in data and "Río Niño".encode() in data
+    # A file without names costs one byte for the table and one per reach.
+    assert len(container.write(sample())) == len(data) - len("Lake Long") - len("Río Niño".encode()) - 2
+
+
+def test_names_survive_select_and_merge():
+    merged = container.read(container.write(container.merge(named_sample(), other_region())))
+    assert {merged.name_of(i) for i in range(len(merged.ids))} >= {"Río Niño", "Lake Long", None}
+    kept = container.select(merged, np.array(merged.regions)[merged.region_index] == 714)
+    assert [kept.name_of(i) for i in range(3)] == [None, "Río Niño", "Lake Long"]
+    assert kept.names == ["Lake Long", "Río Niño"] and kept.reservoir.tolist() == [False, False, True]
+    only_one = container.select(kept, kept.ids == 760000200)
+    assert only_one.names == ["Río Niño"] and only_one.name_of(0) == "Río Niño"
+
+
+def test_rejects_name_index_out_of_range():
+    data = bytearray(container.write(named_sample()))
+    table = bytes(data).index("Río Niño".encode())
+    data[table + len("Río Niño".encode()) + 2] = 9  # third reach's name index
+    with pytest.raises(ValueError):
+        container.read(bytes(data))

@@ -336,3 +336,45 @@ def test_name_reaches_combines_lines_and_points():
     result, _ = names.name_reaches(net, lines, np.array([JUNCTION, RIVER_END]), ["Elm Creek", "Amber River"])
     by_id = {int(reach): result.names[result.index[i]] for i, reach in enumerate(net.linkno)}
     assert by_id == {**{r: "Amber River" for r in range(100, 106)}, **{r: "Elm Creek" for r in (200, 201, 202)}}
+
+
+def test_display_name_uses_the_full_name_or_adds_river():
+    full = {"Platte": "Platte River", "Tug Fk.": "Tug Fork"}
+    assert names.display_name("Platte", full) == "Platte River"
+    assert names.display_name("Tug Fk.", full) == "Tug Fork"
+    assert names.display_name("Mississippi", {}) == "Mississippi River"
+    assert names.display_name("Rio Grande", {}) == "Rio Grande"
+    assert names.display_name("Cache la Poudre", {}) == "Cache la Poudre River"
+    assert names.display_name("Cherry Creek", {}) == "Cherry Creek"
+
+
+def test_full_line_names_takes_the_most_common_full_name_of_the_same_river(tmp_path):
+    import zipfile
+
+    from test_shapefile import dbf_bytes, shp_bytes
+
+    records = [
+        ("Colorado", "Colorado River"), ("Colorado", "Colorado River"), ("Colorado", "Rio Colorado"),
+        ("Oconee", "North Oconee Creek"),  # another river
+        ("San Juan", "San Juan"), ("Bryant", ""),
+    ]
+    path = str(tmp_path / "rivers.zip")
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("rivers.shp", shp_bytes([[[(0.0, 0.0), (1.0, 1.0)]]] * len(records)))
+        archive.writestr("rivers.dbf", dbf_bytes([("name", 20), ("name_full", 30)], records))
+    assert names.full_line_names([path]) == {"Colorado": "Colorado River"}
+
+
+def test_labels_show_line_names_in_full_and_give_lake_reaches_the_lake_name():
+    river_names = names.ReachNames(
+        ["Platte", "Plum Creek"],
+        np.array([0, 0, 0, 1, names.NO_NAME, 0], dtype=np.int32),
+        np.array([names.SOURCE_LINE, names.SOURCE_LINE, names.SOURCE_LINE_AND_POINT, names.SOURCE_POINT, names.SOURCE_NONE, names.SOURCE_LINE], dtype=np.uint8),
+    )
+    in_lake = np.array([False, True, False, False, False, True])
+    table, index = names.labels(river_names, {"Platte": "Platte River"}, in_lake, ["Lake Long"], np.array([-1, 0, -1, -1, -1, -1]))
+    shown = [None if at == names.NO_NAME else table[at] for at in index.tolist()]
+    # Reach 2's name was confirmed by a point and is kept as that point spelled it.
+    assert shown == ["Platte River", "Lake Long", "Platte", "Plum Creek", None, None]
+    table, index = names.labels(river_names, {})
+    assert [None if at == names.NO_NAME else table[at] for at in index.tolist()][:2] == ["Platte River", "Platte River"]

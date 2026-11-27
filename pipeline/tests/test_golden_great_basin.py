@@ -111,9 +111,45 @@ def test_tiles_carry_lakes_and_endings(start, ends_in_lake, passes_lake):
     details = []
     tracer.trace(reach_id, tile, details)
     assert (details[-1][1] == 1) == ends_in_lake
-    assert all(ending == 0 for _, ending in details[:-1])
-    assert any(in_lake for in_lake, _ in details) == passes_lake
+    assert all(step[1] == 0 for step in details[:-1])
+    assert any(step[0] for step in details) == passes_lake
     assert details[-1][0] == ends_in_lake
+
+
+@needs_tiles
+@pytest.mark.parametrize(
+    "start,expected",
+    [
+        ((-104.9903, 39.7392), ["Cherry Creek", "South Platte River", "Platte River", "Missouri River", "Mississippi River"]),
+        (
+            (-106.8175, 39.1911),
+            [None, "Roaring Fork River", "Colorado River", "Lake Powell", "Lake Mead", "Lake Mohave", "Lake Havasu", None],
+        ),
+        ((-111.891, 40.7608), [None, "Jordan River", "Great Salt Lake"]),
+    ],
+    ids=["Denver", "Aspen", "Salt Lake City"],
+)
+def test_tiles_carry_names_ready_to_show(start, expected):
+    """Skipped in effect when the tiles were built without the name sources: then every name is None."""
+    from raindrop_pipeline.tiles import TileTracer
+
+    tracer = TileTracer(OUT)
+    reach_id, _, tile, _ = tracer.snap(*start)
+    details = []
+    tracer.trace(reach_id, tile, details)
+    if all(name is None for _, _, name, _ in details):
+        pytest.skip("tiles built without names")
+    met = []
+    for in_lake, _, name, reservoir in details:
+        assert not reservoir or in_lake
+        # Between lakes the river's name comes back, and some lake stretches have no name: keep first meetings only.
+        if not met or (name != met[-1] and (name is None or name not in met)):
+            met.append(name)
+    assert [name for name in met if name is not None] == [name for name in expected if name is not None]
+    assert met[0] == expected[0] and met[-1] == expected[-1]
+    lake_names = {name for in_lake, _, name, _ in details if in_lake and name}
+    river_names = {name for in_lake, _, name, _ in details if not in_lake and name}
+    assert not lake_names & river_names
 
 
 @needs_tiles

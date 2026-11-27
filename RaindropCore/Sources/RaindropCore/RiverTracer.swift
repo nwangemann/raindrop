@@ -25,8 +25,12 @@ public struct TracedReach: Sendable {
     public let order: Int
     public let lengthM: Int
     public let points: [QuantizedPoint]
+    /// The reach's name, ready to show. In a lake it is the lake's name.
+    public let name: String?
     /// True if the reach runs through a lake or reservoir.
     public let isInLake: Bool
+    /// True if that lake is known to be a reservoir.
+    public let isInReservoir: Bool
     /// How the journey ends; set at most on the last reach, and nil when not known.
     public let ending: ReachFile.Ending?
 }
@@ -105,7 +109,8 @@ public struct RiverTracer: Sendable {
             path.append(
                 TracedReach(
                     id: id, order: Int(file.orders[position]), lengthM: Int(file.lengthsM[position]), points: line,
-                    isInLake: file.isInLake(position), ending: next == ReachFile.noDownstream ? file.ending(position) : nil
+                    name: file.name(position), isInLake: file.isInLake(position),
+                    isInReservoir: file.isInReservoir(position), ending: next == ReachFile.noDownstream ? file.ending(position) : nil
                 )
             )
             if next == ReachFile.noDownstream { return path }

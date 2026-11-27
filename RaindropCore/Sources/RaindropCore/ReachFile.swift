@@ -47,7 +47,7 @@ public struct ReachFile: Sendable {
         case invalid(String)
     }
 
-    public static let supportedVersion: UInt8 = 4
+    public static let supportedVersion: UInt8 = 5
     public static let noDownstream: Int64 = -1
 
     public let kind: Kind
@@ -58,11 +58,17 @@ public struct ReachFile: Sendable {
     public let downstream: [Int64]
     /// Strahler stream order of each reach.
     public let orders: [UInt8]
-    /// The file's order bytes: the order in bits 0-3, a lake flag in bit 4, the ending in bits 5-6.
+    /// The file's order bytes: the order in bits 0-3, a lake flag in bit 4, the ending in bits 5-6,
+    /// a reservoir flag in bit 7.
     private let packedOrders: [UInt8]
     public let lengthsM: [Int32]
     /// Position in `regions` of each reach's region. Empty when the file has one region.
     private let regionIndex: [UInt8]
+
+    /// Names used in this file, ready to show ("Missouri River", "Lake Powell").
+    public let names: [String]
+    /// Position in `names` of each reach's name plus one; 0 for a reach without a name.
+    private let nameIndex: [UInt32]
 
     /// Headwater streams that flow into the upstream end of a reach. They have no id.
     public let branchParents: [Int]
@@ -99,6 +105,16 @@ public struct ReachFile: Sendable {
     /// How the journey ends, if this is the last reach of a network and the ending is known.
     public func ending(_ index: Int) -> Ending? {
         Ending(rawValue: (packedOrders[index] >> 5) & 0x03)
+    }
+
+    /// True if the reach runs through a lake that is known to be a reservoir.
+    public func isInReservoir(_ index: Int) -> Bool {
+        packedOrders[index] & 0x90 == 0x90
+    }
+
+    /// The reach's name, if it has one. A reach in a lake carries the lake's name.
+    public func name(_ index: Int) -> String? {
+        nameIndex[index] == 0 ? nil : names[Int(nameIndex[index]) - 1]
     }
 
     public func line(_ index: Int) -> ArraySlice<QuantizedPoint> {
@@ -145,6 +161,19 @@ public struct ReachFile: Sendable {
         regionIndex = regionCount > 1 ? try reader.bytes(count) : []
         guard regionIndex.allSatisfy({ Int($0) < regionCount }) else { throw DecodeError.invalid("region index") }
         lengthsM = try (0..<count).map { _ in Int32(clamping: try reader.varint()) }
+
+        let nameCount = try reader.count()
+        names = try (0..<nameCount).map { _ in
+            guard let name = String(bytes: try reader.bytes(try reader.count()), encoding: .utf8) else {
+                throw DecodeError.invalid("name")
+            }
+            return name
+        }
+        nameIndex = try (0..<count).map { _ in
+            let position = try reader.varint()
+            guard position <= UInt64(nameCount) else { throw DecodeError.invalid("name index") }
+            return UInt32(position)
+        }
 
         (points, lineStarts) = try Self.readLines(&reader, count: count, originX: originX, originY: originY)
 

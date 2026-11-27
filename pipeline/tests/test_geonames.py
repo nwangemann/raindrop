@@ -20,7 +20,7 @@ ROWS = [
 def dump(path: str) -> str:
     lines = []
     for place_id, name, lat, lon, feature_class, code, country in ROWS:
-        fields = [place_id, name, name, "alt1,alt2", lat, lon, feature_class, code, country] + [""] * 10
+        fields = [place_id, name, name, "alt1,alt2" if code == "LK" else "", lat, lon, feature_class, code, country] + [""] * 10
         lines.append("\t".join(fields))
     with zipfile.ZipFile(path, "w") as archive:
         archive.writestr("allCountries.txt", "\n".join(lines) + "\n")
@@ -33,6 +33,7 @@ def test_reads_named_streams_and_lakes_only(tmp_path):
     assert places.ids.tolist() == [5777561, 5775376, 101, 104]
     assert places.codes.tolist() == ["STM", "LK", "WAD", "STMI"]
     assert places.countries.tolist() == ["US", "US", "SA", "PE"]
+    assert places.alternates.tolist() == [0, 2, 0, 0]
     assert places.lon[0] == pytest.approx(-111.95467) and places.lat[0] == pytest.approx(41.74132)
 
 
@@ -47,13 +48,14 @@ def test_filters_by_code_and_box(tmp_path):
 def test_cache_is_written_once_and_gives_the_same_places(tmp_path):
     path = dump(str(tmp_path / "allCountries.zip"))
     first = geonames.load_cached(path)
-    cache = path + ".water.v1.tsv"
+    cache = path + ".water.v2.tsv"
     assert os.path.exists(cache)
     stamp = os.path.getmtime(cache)
     second = geonames.load_cached(path)
     assert os.path.getmtime(cache) == stamp
     assert second.names == first.names == geonames.read_zip(path).names
     assert second.lon.tolist() == first.lon.tolist() and second.codes.tolist() == first.codes.tolist()
+    assert second.alternates.tolist() == first.alternates.tolist() == [0, 2, 0, 0]
 
 
 def test_rejects_archive_without_one_data_file(tmp_path):

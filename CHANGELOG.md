@@ -12,3 +12,5 @@
 - Data files, format version 3: tiles on a region boundary hold the reaches of every region that touches them and record each reach's region; the tracers in the pipeline and in `RaindropCore` read only that region's trunk.
 - Data pipeline: river names matched onto reaches from Natural Earth lines and GeoNames stream points (ADR 4), with shapefile and GeoNames readers; golden journeys check the sequence of rivers from eleven cities.
 - Data files, format version 4: each reach records whether it runs through a lake, and a network that ends in an inland lake says so; `RaindropCore` exposes both on traced reaches.
+- Data files, format version 5: river and lake names are stored with the reaches, ready to show, and a lake can be marked as a reservoir. Lakes are named from GeoNames points inside their outlines.
+- `RaindropCore`: a traced path becomes a journey of stages, one per river or lake, with descriptions for water that has no name ("A tributary of the Colorado River").

@@ -30,6 +30,10 @@ Name reaches in two passes, lines first.
 
 A point with the same name as a line-named stretch, within 10 km of that stretch's downstream end, supplies its full name ("Missouri" becomes "Missouri River").
 
+**Showing a line name.** A name that came from a line alone is bare ("Platte"). The North America archive has a full-name column; the full name is used when it is the same river ("Platte River"). Otherwise "River" is added unless a word in the name already says what it is ("Rio Grande" stays). Names confirmed by a gazetteer point keep the gazetteer's spelling.
+
+**Lakes.** The lake outlines (ADR 2's dataset) have no names. GeoNames lists lakes and reservoirs as points. For each separate outline that a traced reach runs through, the points inside it are candidates. One candidate wins outright. Among several, one wins only if the gazetteer lists at least twice as many alternate names for it as for any other, a rough sign of how well known it is: the outline of a big lake also holds drowned ponds and side reservoirs. Otherwise the lake stays unnamed. A reach in a lake carries the lake's name, or none, never the river's. A point coded as a reservoir marks the lake as a reservoir.
+
 No new dependency: the shapefile and GeoNames readers are a few dozen lines each on the standard library and numpy.
 
 ## Result
@@ -53,6 +57,6 @@ Eleven known journeys get the expected sequence of rivers, for example Denver: C
 - Large rivers are named almost everywhere; small streams about a third of the time in a wet region and less in a dry one. This coverage is accepted: no further name source is added, and an unnamed stretch is described by the river it leads to ("a tributary of the Colorado River").
 - How often a name from a point lands on the wrong stream is not measured. The rules above prefer leaving a stream unnamed. The cases known to go wrong: a tributary larger than the named river it joins takes the river's name upstream of the junction when the gazetteer has no point there, and a stream missing from the network whose mouth happens to lie at another junction gives that junction's tributary its name.
 - Natural Earth has its own oddities, which are copied: a stretch above the South Fork Republican is labelled Republican. About one journey in 200 in the Mississippi region meets a name, then another, then the first again.
-- Where no gazetteer point confirms a line name, the name stays bare ("Mississippi", "South Platte"). The stage builder must decide how to show these.
-- Lake names are not matched yet. GeoNames also lists lakes and reservoirs as points, which may remove the need for HydroLAKES.
+- Adding "River" to a bare name is right for English names and clumsy for others ("Chang Jiang River"). Outside North America the line archive has English names in another column, not yet used.
+- Lakes: 207 of 314 lake outlines with a traced reach are named in the Mississippi region and 26 of 52 in the Colorado and Great Basin region, covering 60% and 75% of in-lake reaches. Lake Powell, Lake Mead, the Great Salt Lake, Lake Sakakawea and Fort Peck Lake come out right. How often a lake name is wrong is not measured. Known wrong: Lake Barkley is named after a small lake inside its outline, Blue Mesa Reservoir after the dam project, and one Mississippi navigation pool after a backwater. A chain of reservoirs drawn as one outline (Lake Oahe to Lake Francis Case; Wheeler, Wilson and Pickwick Lakes) stays unnamed, and so does one of the two pieces of Lake Powell. The app joins an unnamed piece to a named lake it touches or nearly touches. Natural Earth's lake outlines carry names and would be a better source for large lakes.
 - GeoNames requires attribution in the app. The gazetteer download is 423 MB; the pipeline keeps an 84 MB extract of streams and lakes beside it.
