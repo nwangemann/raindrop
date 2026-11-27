@@ -21,6 +21,7 @@ swift test --package-path RaindropCore
 
 ## Run in the simulator
 
+0. Start the data server in the background: `./scripts/serve-data.sh` (port 8717, serves `pipeline/out/`). Without it every tap ends in "Can't reach the river data".
 1. Attach the simulator panel first (iPhone 17 Pro is the usual device).
 2. Run `./scripts/check.sh`.
 3. Launch `build/Build/Products/Debug-iphonesimulator/Raindrop.app`.
@@ -29,6 +30,10 @@ swift test --package-path RaindropCore
 The splash covers the globe for about 1.7 s after launch; wait before tapping.
 
 ## Gotchas
+
+- The app caches data files in its container under `Library/Caches/river-data/v<version>/` and never re-downloads one it has. After rebuilding `pipeline/out/` without a version bump, uninstall the app (`xcrun simctl uninstall booted app.raindrop.Raindrop`) or delete that folder.
+- To see the loading state, serve `pipeline/out/` from a server that sleeps a couple of seconds per request; the plain local server answers too fast to catch. To see the offline failure, stop the server and tap somewhere not yet cached.
+- From the home camera, swipe (100,350) to (300,420) to bring North America to the middle; a tap at (146,385) then lands in the Mississippi basin and (300,400) in the Atlantic.
 
 - The project file is hand-written (`objectVersion = 77`). Sources under `Raindrop/` are synchronized automatically. Adding a target or a package means editing `project.pbxproj` by hand; keep the 24-character ids in the `A1…` series unique.
 - `Info.plist` must stay in `Config/`. Inside `Raindrop/` it would be copied as a resource and the build fails with a duplicate-output error.

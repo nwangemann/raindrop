@@ -2,7 +2,7 @@
 
 Tap any point on Earth and follow a raindrop from where it lands to where it ends: the streams, tributaries, rivers and lakes it passes through on the way to the ocean.
 
-An educational iOS app for curious adults. Status: **early scaffold**. The globe, splash screen and tap-to-drop work; tracing works in the offline data pipeline (verified on the Mississippi basin) but is not in the app yet.
+An educational iOS app for curious adults. Status: **early**. Tap the globe and the app fetches the river data for that spot, follows the water and says where it ends. Data exists for two regions so far (the Mississippi basin, and the Colorado River with the Great Basin) and is served from your own machine; the path is not drawn on the map yet.
 
 ## How it works (planned)
 
@@ -21,7 +21,13 @@ No third-party dependencies.
 
 ## Run
 
-Open `Raindrop.xcodeproj` in Xcode and run the `Raindrop` scheme on a simulator.
+The river data is not hosted yet. Build it with the pipeline (see `pipeline/`), then serve it to the simulator:
+
+```sh
+./scripts/serve-data.sh
+```
+
+Open `Raindrop.xcodeproj` in Xcode and run the `Raindrop` scheme on a simulator. Without the server the app still runs and says that it cannot reach the river data. To use another address, set `RaindropDataURL` in `Config/Info.plist` or the `RAINDROP_DATA_URL` environment variable in the scheme.
 
 ## Check
 
@@ -39,7 +45,7 @@ Runs the `RaindropCore` unit tests on the host, then builds the app for the iOS 
 | `RaindropCore/` | Swift package with the pure logic and its tests; no UI imports |
 | `pipeline/` | Offline Python tools that turn source river data into the app's data files |
 | `Config/` | Info.plist additions (launch screen) |
-| `scripts/` | Local checks |
+| `scripts/` | Local checks and the development data server |
 | `docs/` | Architecture, decisions, data sources |
 
 ## Licence

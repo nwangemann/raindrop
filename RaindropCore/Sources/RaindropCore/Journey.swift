@@ -69,12 +69,21 @@ public struct Stage: Identifiable, Hashable, Sendable, Codable {
         }
     }
 
-    /// "the Colorado River", "the Salton Sea", "the Rio Grande"; but "Cherry Creek" and "Lake Powell".
+    /// The title as it reads inside a sentence: "the Canadian River", "Cherry Creek",
+    /// "a tributary of the Platte River".
+    public var phrase: String {
+        if let name { return Self.withArticle(name) }
+        return title.prefix(1).lowercased() + title.dropFirst()
+    }
+
+    /// "the Colorado River", "the Salton Sea", "the Rio Grande", "the Gulf of Mexico"; but "Cherry Creek" and "Lake Powell".
     static func withArticle(_ name: String) -> String {
         let words = name.split(separator: " ").map { $0.lowercased() }
         let takesArticle =
             ["river", "sea", "ocean", "gulf", "canal"].contains(words.last ?? "")
             || ["rio", "río"].contains(words.first ?? "")
+            // "the Gulf of Mexico", "the Bay of Fundy"; but "Hudson Bay".
+            || (words.count > 2 && words[1] == "of" && ["gulf", "sea", "bay", "strait"].contains(words[0]))
         return takesArticle ? "the \(name)" : name
     }
 }

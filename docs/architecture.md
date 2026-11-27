@@ -1,13 +1,15 @@
 # Architecture
 
-Raindrop has three parts. Only the first two exist in any form today; this page marks what is built and what is planned.
+Raindrop has three parts. This page marks what is built and what is planned.
 
-## 1. App (`Raindrop/`) — scaffolded
+## 1. App (`Raindrop/`) — started
 
 SwiftUI, MapKit, Swift 6 language mode. No third-party dependencies.
 
 - `RaindropApp` → `RootView`: shows `SplashView` over the globe, then fades it out. The system launch screen uses the same background colour, so there is no flash between launch, splash and globe.
-- `GlobeView`: a MapKit globe. A tap is converted to a coordinate and marked as the raindrop. Reset clears it and returns the camera home.
+- `GlobeView`: a MapKit globe. A tap is converted to a coordinate, marked as the raindrop and handed to a `JourneyModel`. Reset clears it and returns the camera home.
+- `JourneyPanel`: the card at the bottom, one layout per load state: the hint, a spinner while files download, a one-line summary of the journey, or a failure with what to do about it. No wait is blank.
+- `DataConfig`: where the data comes from. The address is the `RaindropDataURL` key in `Config/Info.plist`, or the `RAINDROP_DATA_URL` environment variable when set. Until the data is hosted it points at `http://localhost:8717/`, which `scripts/serve-data.sh` serves from `pipeline/out/`; the app allows plain HTTP for local addresses only (`NSAllowsLocalNetworking`).
 
 The Xcode project uses a file-system-synchronized group for `Raindrop/`, so new source files are picked up without editing the project file.
 
@@ -23,13 +25,18 @@ A local Swift package holding everything that is not UI. It imports neither Swif
 - `ReachFile`: decodes a tile or trunk file, including each reach's name and lake flags.
 - `RiverTracer`: finds the stream nearest a point and follows it downstream, asking a `ReachFileSource` for files as needed. Tested against real files built by the pipeline: the Denver journey matches the pipeline's reference tracer reach for reach and reads one tile and one trunk.
 
+- `CachedReachFileSource` (`ReachFileStore.swift`): the `ReachFileSource` the app uses. It looks in memory, then in a cache folder on disk, then asks a `ReachFileFetcher` (`HTTPReachFileFetcher` for a static file server) and fills both. Cached files live under `Caches/river-data/v<format version>/` with the server's paths; folders of other format versions are deleted. Bytes that do not decode are never cached, and a cached file that no longer decodes is fetched again. Two requests for one file share one download. A tile the server does not have is "no data here", remembered for the run; a failed download is not remembered, so retrying works.
+- `JourneyModel`, `JourneyLoadState`, `JourneyFailure` (`JourneyModel.swift`): an observable model that lands and traces a drop off the main actor and publishes idle, loading, loaded or failed. A later drop always wins over an earlier slow one. Failures are sorted into four kinds with their own wording: the data cannot be reached, the server did not send it, there are no rivers at the point, or the data cannot be read.
+
+Known limit: a cached file is trusted for as long as the format version stands. Data rebuilt under the same version is not picked up until the app's cache is cleared (delete the app in the simulator).
+
 Stages are tested on two real journeys (Denver to the Mississippi's mouth in five rivers; Aspen down the Colorado through Lakes Powell, Mead, Mohave and Havasu) and on small made-up paths.
 
 ## 3. Data pipeline (`pipeline/`) and hosting — started
 
 Python with numpy only. So far: a GeoPackage reader (`gpkg.py`), the reach graph with snapping and downstream tracing (`network.py`), and polyline simplification and compact encoding (`encode.py`). Tracing is verified on the Mississippi region against known journeys (for example Denver to the Gulf of Mexico: 864 reaches, 4,153 km).
 
-The published layout is one-degree tiles for the reaches near a point plus one trunk file of large rivers per region; see [ADR 3](adr/0003-data-file-layout.md). The writers and a reference tracer that reads only the published files are in `container.py` and `tiles.py`; `build_region.py` builds one region into a folder shared by all regions, merging the tiles on a region boundary; such a tile records each reach's region so the tracer knows which trunk continues it. Reaches that run through a lake, and networks that end in one, are found from the region's lakes file (`lakes.py`) and stored with each reach. River names are matched onto reaches from Natural Earth lines and GeoNames points (`names.py`, with readers in `shapefile.py` and `geonames.py`; `build_names.py` reports coverage for a region; see [ADR 4](adr/0004-river-names.md)); they are not written into the data files yet. The global build and hosting are not built yet. Sources are in [data-sources.md](data-sources.md).
+The published layout is one-degree tiles for the reaches near a point plus one trunk file of large rivers per region; see [ADR 3](adr/0003-data-file-layout.md). The writers and a reference tracer that reads only the published files are in `container.py` and `tiles.py`; `build_region.py` builds one region into a folder shared by all regions, merging the tiles on a region boundary; such a tile records each reach's region so the tracer knows which trunk continues it. Reaches that run through a lake, and networks that end in one, are found from the region's lakes file (`lakes.py`) and stored with each reach. River names are matched onto reaches from Natural Earth lines and GeoNames points (`names.py`, with readers in `shapefile.py` and `geonames.py`; `build_names.py` reports coverage for a region; see [ADR 4](adr/0004-river-names.md)); they are not written into the data files yet. The global build and hosting are not built yet; for development the app reads the files from a local static server (`scripts/serve-data.sh`). Sources are in [data-sources.md](data-sources.md).
 
 ## Rules
 
