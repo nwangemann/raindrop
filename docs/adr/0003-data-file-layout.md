@@ -15,7 +15,7 @@ Measured on that region (`pipeline/measure.py`), with coordinates quantized to 0
 | 120 m | 2.1 M | 9.2 MB | 0.33 MB | 25 / 35 KB | 21 KB |
 | 250 m | 1.2 M | 5.9 MB | 0.26 MB | 16 / 22 KB | 16 KB |
 
-Sizes are geometry only, before general-purpose compression, which removes a further 15 to 25 percent. Reach counts fall by roughly half with each stream order: 13,687 of the region's reaches (6 percent) are order 6 or above.
+The table was measured before headwater streams were separated from main channels, so treat it as a comparison between tolerances; the built-file sizes below are the accurate ones. Sizes are geometry only, before general-purpose compression, which removes a further 15 to 25 percent. Reach counts fall by roughly half with each stream order: 13,687 of the region's reaches (6 percent) are order 6 or above.
 
 ## Decision
 
