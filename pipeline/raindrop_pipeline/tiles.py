@@ -91,13 +91,14 @@ def _subset(net: Network, lines, branch_lines, indexes: np.ndarray, kind: int, r
         lines=[lines[i] for i in indexes.tolist()],
         branches=branches,
         names=marks.get("names") or [],
-        **{key: marks[key][indexes] for key in ("in_lake", "ending", "name_index", "reservoir") if marks.get(key) is not None},
+        **{key: marks[key][indexes] for key in ("in_lake", "ending", "name_index", "reservoir", "ending_name_index") if marks.get(key) is not None},
     )
 
 
 def write_region(
     net: Network, region: int, root: str, in_lake: np.ndarray | None = None, ending: np.ndarray | None = None,
     names: list[str] | None = None, name_index: np.ndarray | None = None, reservoir: np.ndarray | None = None,
+    ending_name_index: np.ndarray | None = None,
 ) -> dict:
     """Write all tiles and the trunk for one region. Returns size statistics.
 
@@ -112,9 +113,11 @@ def write_region(
     `in_lake` (bool per reach) and `ending` (a `lakes.ENDING_` value per
     reach) are stored with each reach when given. So are names (`name_index`
     per reach into `names`, or `container.NO_NAME`) and `reservoir` (bool per
-    reach, for reaches in a lake). Each file holds only the names it uses.
+    reach, for reaches in a lake) and `ending_name_index` (the sea a network
+    ends in, per reach into `names`). Each file holds only the names it uses.
     """
-    marks = {"in_lake": in_lake, "ending": ending, "names": names, "name_index": name_index, "reservoir": reservoir}
+    marks = {"in_lake": in_lake, "ending": ending, "names": names, "name_index": name_index, "reservoir": reservoir,
+             "ending_name_index": ending_name_index}
     lines = simplified_lines(net)
     branch_lines = simplified_branches(net)
     members: dict[tuple[int, int], list[int]] = {}
@@ -245,7 +248,7 @@ class TileTracer:
     def trace(self, reach_id: int, tile: Reaches, details: list | None = None) -> list[tuple[int, int, int, np.ndarray]]:
         """Follow a reach downstream. Returns (id, order, length m, line) per reach.
 
-        If `details` is a list, (in lake, ending, name, reservoir) is appended to it for each reach.
+        If `details` is a list, (in lake, ending, name, reservoir, ending name) is appended to it for each reach.
         """
         path = []
         source, position = tile, tile.index_of(reach_id)
@@ -261,7 +264,8 @@ class TileTracer:
             path.append((current, int(source.orders[position]), int(source.lengths_m[position]), line))
             if details is not None:
                 details.append(
-                    (bool(source.in_lake[position]), int(source.ending[position]), source.name_of(position), bool(source.reservoir[position]))
+                    (bool(source.in_lake[position]), int(source.ending[position]), source.name_of(position), bool(source.reservoir[position]),
+                     source.ending_name_of(position))
                 )
             nxt = int(source.downstream[position])
             if nxt == NO_DOWNSTREAM:

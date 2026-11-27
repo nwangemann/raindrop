@@ -108,7 +108,7 @@ private let denver = Coordinate(latitude: 39.7392, longitude: -104.9903)
 
     // The Missouri's reservoirs lie upstream of where this journey joins it.
     #expect(path.count { $0.isInLake } == 0)
-    #expect(path.last?.ending == .ocean)
+    #expect(path.last?.ending == .ocean && path.last?.endingName == "Gulf of Mexico")
     #expect(path.dropLast().allSatisfy { $0.ending == nil })
 
     // One tile and the trunk: nothing else was read.
@@ -160,11 +160,23 @@ func journeyFromTheDivideAsksOnlyForItsOwnTrunk(
 }
 
 /// A file with one reach (id 5, no downstream, length 100 m, a one-point line) and the given order byte.
-private func oneReachFile(orderByte: UInt8, names: [UInt8] = [0], nameIndex: UInt8 = 0) -> Data {
+/// The ending's name index is present only when the order byte has an ending.
+private func oneReachFile(orderByte: UInt8, names: [UInt8] = [0], nameIndex: UInt8 = 0, endingName: UInt8 = 0) -> Data {
     Data(
-        [0x52, 0x44, 0x52, 0x50, 5, 1, 1, 0xCA, 0x02] + [0, 0, 0, 0, 0, 0, 0, 0] + [1, 5, 0, orderByte, 100]
-            + names + [nameIndex] + [1, 2, 2, 0]
+        [0x52, 0x44, 0x52, 0x50, 6, 1, 1, 0xCA, 0x02] + [0, 0, 0, 0, 0, 0, 0, 0] + [1, 5, 0, orderByte, 100]
+            + names + [nameIndex] + (orderByte & 0x60 != 0 ? [endingName] : []) + [1, 2, 2, 0]
     )
+}
+
+@Test func readsTheNameOfTheSeaAJourneyEndsIn() throws {
+    let table: [UInt8] = [1, 3] + Array("Sea".utf8)
+    let atSea = try ReachFile(data: oneReachFile(orderByte: 7 | 2 << 5, names: table, endingName: 1))
+    #expect(atSea.ending(0) == .ocean && atSea.endingName(0) == "Sea" && atSea.name(0) == nil)
+    #expect(try ReachFile(data: oneReachFile(orderByte: 7 | 2 << 5, names: table)).endingName(0) == nil)
+    #expect(try ReachFile(data: oneReachFile(orderByte: 7, names: table)).endingName(0) == nil)
+    #expect(throws: ReachFile.DecodeError.invalid("name index")) {
+        try ReachFile(data: oneReachFile(orderByte: 7 | 2 << 5, names: table, endingName: 2))
+    }
 }
 
 @Test func readsNamesAndTheReservoirFlag() throws {
@@ -208,7 +220,7 @@ private func oneReachFile(orderByte: UInt8, names: [UInt8] = [0], nameIndex: UIn
 
 @Test func rejectsRegionIndexOutOfRange() throws {
     // Two regions, one reach (id 5, no downstream, order 2) whose region index is 2.
-    var bytes: [UInt8] = [0x52, 0x44, 0x52, 0x50, 5, 0, 2, 0xCA, 0x02, 0xBF, 0x02]
+    var bytes: [UInt8] = [0x52, 0x44, 0x52, 0x50, 6, 0, 2, 0xCA, 0x02, 0xBF, 0x02]
     bytes += [0, 0, 0, 0, 0, 0, 0, 0]  // origin
     bytes += [1, 5, 0, 2]  // count, id, link, order
     let tail: [UInt8] = [100, 0, 0, 1, 2, 2, 0]  // length, no names, no name, one-point line, no branches

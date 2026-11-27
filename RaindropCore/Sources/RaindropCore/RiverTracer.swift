@@ -33,6 +33,8 @@ public struct TracedReach: Sendable {
     public let isInReservoir: Bool
     /// How the journey ends; set at most on the last reach, and nil when not known.
     public let ending: ReachFile.Ending?
+    /// The name of the sea the journey ends in; set at most on the last reach.
+    public let endingName: String?
 }
 
 public enum TraceError: Error, Equatable {
@@ -110,7 +112,9 @@ public struct RiverTracer: Sendable {
                 TracedReach(
                     id: id, order: Int(file.orders[position]), lengthM: Int(file.lengthsM[position]), points: line,
                     name: file.name(position), isInLake: file.isInLake(position),
-                    isInReservoir: file.isInReservoir(position), ending: next == ReachFile.noDownstream ? file.ending(position) : nil
+                    isInReservoir: file.isInReservoir(position),
+                    ending: next == ReachFile.noDownstream ? file.ending(position) : nil,
+                    endingName: next == ReachFile.noDownstream ? file.endingName(position) : nil
                 )
             )
             if next == ReachFile.noDownstream { return path }

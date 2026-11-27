@@ -58,7 +58,7 @@ extension Journey {
         switch path.last?.ending {
         case .inlandLake: terminus = .inlandBasin(name: legs.last.flatMap { $0.isInLake ? $0.name : nil })
         case .dryBasin: terminus = .inlandBasin(name: nil)
-        case .ocean: terminus = .ocean(name: nil)
+        case .ocean: terminus = .ocean(name: path.last?.endingName)
         case nil: terminus = .unknown
         }
         self.init(origin: origin, stages: stages, terminus: terminus)

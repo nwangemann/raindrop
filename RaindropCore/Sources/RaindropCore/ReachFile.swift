@@ -47,7 +47,7 @@ public struct ReachFile: Sendable {
         case invalid(String)
     }
 
-    public static let supportedVersion: UInt8 = 5
+    public static let supportedVersion: UInt8 = 6
     public static let noDownstream: Int64 = -1
 
     public let kind: Kind
@@ -69,6 +69,8 @@ public struct ReachFile: Sendable {
     public let names: [String]
     /// Position in `names` of each reach's name plus one; 0 for a reach without a name.
     private let nameIndex: [UInt32]
+    /// For each reach that ends a network, by position: the name of where it ends, as position in `names` plus one.
+    private let endingNameIndex: [Int: UInt32]
 
     /// Headwater streams that flow into the upstream end of a reach. They have no id.
     public let branchParents: [Int]
@@ -115,6 +117,11 @@ public struct ReachFile: Sendable {
     /// The reach's name, if it has one. A reach in a lake carries the lake's name.
     public func name(_ index: Int) -> String? {
         nameIndex[index] == 0 ? nil : names[Int(nameIndex[index]) - 1]
+    }
+
+    /// The name of the sea the journey ends in, if this reach ends a network at a named sea.
+    public func endingName(_ index: Int) -> String? {
+        endingNameIndex[index].map { names[Int($0) - 1] }
     }
 
     public func line(_ index: Int) -> ArraySlice<QuantizedPoint> {
@@ -174,6 +181,13 @@ public struct ReachFile: Sendable {
             guard position <= UInt64(nameCount) else { throw DecodeError.invalid("name index") }
             return UInt32(position)
         }
+        var endingNames: [Int: UInt32] = [:]
+        for index in 0..<count where packedOrders[index] & 0x60 != 0 {
+            let position = try reader.varint()
+            guard position <= UInt64(nameCount) else { throw DecodeError.invalid("name index") }
+            if position > 0 { endingNames[index] = UInt32(position) }
+        }
+        endingNameIndex = endingNames
 
         (points, lineStarts) = try Self.readLines(&reader, count: count, originX: originX, originY: originY)
 

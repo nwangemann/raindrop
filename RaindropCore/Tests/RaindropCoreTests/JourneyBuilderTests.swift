@@ -26,7 +26,7 @@ private func journey(from start: Coordinate) async throws -> (Journey, [TracedRe
         #expect(a.reaches.upperBound == b.reaches.lowerBound)
     }
     #expect(journey.stages.last?.reaches.upperBound == path.count)
-    #expect(journey.terminus == .ocean(name: nil))
+    #expect(journey.terminus == .ocean(name: "Gulf of Mexico"))
 }
 
 @Test func aspenJourneyPassesTheColoradosReservoirs() async throws {
@@ -44,7 +44,7 @@ private func journey(from start: Coordinate) async throws -> (Journey, [TracedRe
     #expect(Int(journey.stages[6].lengthKm.rounded()) == 139)
     // The river's last 44 km have no name in the data; the stream order has not changed, so it is still the Colorado.
     #expect(Int(journey.stages[11].lengthKm.rounded()) == 478)
-    #expect(journey.terminus == .ocean(name: nil))
+    #expect(journey.terminus == .ocean(name: "Gulf of California"))
     #expect(journey.stages.last?.reaches.upperBound == path.count)
     #expect(abs(journey.totalLengthKm - Double(path.reduce(0) { $0 + $1.lengthM }) / 1000) < 1)
 }
@@ -52,17 +52,17 @@ private func journey(from start: Coordinate) async throws -> (Journey, [TracedRe
 private func reach(_ name: String?, order: Int = 3, km: Double = 10, lake: Bool = false, reservoir: Bool = false) -> TracedReach {
     TracedReach(
         id: 1, order: order, lengthM: Int(km * 1000), points: [], name: name, isInLake: lake,
-        isInReservoir: reservoir, ending: nil)
+        isInReservoir: reservoir, ending: nil, endingName: nil)
 }
 
-private func ending(_ reach: TracedReach, _ ending: ReachFile.Ending) -> TracedReach {
+private func ending(_ reach: TracedReach, _ ending: ReachFile.Ending, name: String? = nil) -> TracedReach {
     TracedReach(
         id: reach.id, order: reach.order, lengthM: reach.lengthM, points: reach.points, name: reach.name,
-        isInLake: reach.isInLake, isInReservoir: reach.isInReservoir, ending: ending)
+        isInLake: reach.isInLake, isInReservoir: reach.isInReservoir, ending: ending, endingName: name)
 }
 
 private func landing(distanceKm: Double = 0, branch: [QuantizedPoint]? = nil) throws -> Landing {
-    let empty = try ReachFile(data: Data([0x52, 0x44, 0x52, 0x50, 5, 0, 0] + [0, 0, 0, 0, 0, 0, 0, 0] + [0, 0, 0]))
+    let empty = try ReachFile(data: Data([0x52, 0x44, 0x52, 0x50, 6, 0, 0] + [0, 0, 0, 0, 0, 0, 0, 0] + [0, 0, 0]))
     return Landing(reachID: 1, distanceKm: distanceKm, tile: empty, branch: branch)
 }
 
@@ -87,6 +87,7 @@ private let origin = Coordinate(latitude: 40, longitude: -111)
     #expect(try terminus(ending(reach(nil, lake: true), .inlandLake)) == .inlandBasin(name: nil))
     #expect(try terminus(ending(reach("Amargosa River"), .dryBasin)) == .inlandBasin(name: nil))
     #expect(try terminus(ending(reach("Bear Creek"), .ocean)) == .ocean(name: nil))
+    #expect(try terminus(ending(reach("Bear Creek"), .ocean, name: "Baltic Sea")) == .ocean(name: "Baltic Sea"))
     #expect(try terminus(reach("Bear Creek")) == .unknown)
 }
 

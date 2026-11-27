@@ -116,7 +116,9 @@ def test_tiles_carry_lakes_and_endings(start, ending, passes_lake):
     details = []
     tracer.trace(reach_id, tile, details)
     assert details[-1][1] in ((ending, 0) if ending != 1 else (1,))
-    assert all(step[1] == 0 for step in details[:-1])
+    assert all(step[1] == 0 and step[4] is None for step in details[:-1])
+    sea = {(-108.5506, 39.0639): "Gulf of California", (-104.9903, 39.7392): "Gulf of Mexico"}.get(start)
+    assert details[-1][4] in (sea, None) and (sea is None or details[-1][1] == 0 or details[-1][4] == sea)
     assert any(step[0] for step in details) == passes_lake
     assert details[-1][0] == ends_in_lake
 
@@ -147,18 +149,18 @@ def test_tiles_carry_names_ready_to_show(start, expected):
     reach_id, _, tile, _ = tracer.snap(*start)
     details = []
     tracer.trace(reach_id, tile, details)
-    if all(name is None for _, _, name, _ in details):
+    if all(name is None for _, _, name, _, _ in details):
         pytest.skip("tiles built without names")
     met = []
-    for in_lake, _, name, reservoir in details:
+    for in_lake, _, name, reservoir, _ in details:
         assert not reservoir or in_lake
         # Between lakes the river's name comes back, and some lake stretches have no name: keep first meetings only.
         if not met or (name != met[-1] and (name is None or name not in met)):
             met.append(name)
     assert [name for name in met if name is not None] == [name for name in expected if name is not None]
     assert met[0] == expected[0] and met[-1] == expected[-1]
-    lake_names = {name for in_lake, _, name, _ in details if in_lake and name}
-    river_names = {name for in_lake, _, name, _ in details if not in_lake and name}
+    lake_names = {name for in_lake, _, name, _, _ in details if in_lake and name}
+    river_names = {name for in_lake, _, name, _, _ in details if not in_lake and name}
     assert not lake_names & river_names
 
 

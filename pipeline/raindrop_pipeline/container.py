@@ -4,7 +4,7 @@ Tiles and trunks share this layout (all integers little-endian; "varint" is
 unsigned LEB128, "svarint" is zigzag then varint):
 
     magic        4 bytes  "RDRP"
-    version      u8       5
+    version      u8       6
     kind         u8       0 = tile, 1 = trunk
     regions      u8 n, then n * u16   source regions with reaches in this file
     origin       i32 lon, i32 lat     in units of 1e-5 degrees
@@ -20,6 +20,8 @@ unsigned LEB128, "svarint" is zigzag then varint):
     lengths      count * varint       metres
     names        varint k, then k * (varint byte length, UTF-8 text)
     name index   count * varint       0 = no name, else position in `names` + 1
+    ending names one varint for each reach whose ending is not 0, in order: the name of where
+                                      the journey ends (a sea), 0 = none, else position in `names` + 1
     geometry     count lines, each:   varint n, then n * (svarint dlon, svarint dlat)
                                       first point relative to origin, rest to the previous point
     branches     varint m, then m * (varint reach position, line as above)
@@ -45,7 +47,7 @@ import numpy as np
 from . import encode
 
 MAGIC = b"RDRP"
-VERSION = 5
+VERSION = 6
 KIND_TILE = 0
 KIND_TRUNK = 1
 QUANTUM = 1e-5  # degrees per coordinate unit
@@ -70,6 +72,7 @@ class Reaches:
     names: list[str] = field(default_factory=list)
     name_index: np.ndarray | None = None  # per reach, position in `names` or NO_NAME; None = none named
     reservoir: np.ndarray | None = None  # bool per reach: the lake it runs through is a reservoir
+    ending_name_index: np.ndarray | None = None  # per reach, position in `names` of where the journey ends, or NO_NAME
 
     def __post_init__(self):
         if self.region_index is None:
@@ -82,6 +85,12 @@ class Reaches:
             self.name_index = np.full(len(self.ids), NO_NAME, dtype=np.int32)
         if self.reservoir is None:
             self.reservoir = np.zeros(len(self.ids), dtype=bool)
+        if self.ending_name_index is None:
+            self.ending_name_index = np.full(len(self.ids), NO_NAME, dtype=np.int32)
+
+    def ending_name_of(self, position: int) -> str | None:
+        at = int(self.ending_name_index[position])
+        return None if at == NO_NAME else self.names[at]
 
     def name_of(self, position: int) -> str | None:
         at = int(self.name_index[position])
@@ -97,13 +106,13 @@ class Reaches:
         return pos if pos < len(self.ids) and self.ids[pos] == reach_id else -1
 
 
-def _compact_names(names: list[str], index: np.ndarray) -> tuple[list[str], np.ndarray]:
-    """Drop unused names and repeats; the names come out sorted."""
-    index = np.asarray(index, dtype=np.int64)
-    used = sorted({names[i] for i in set(index[index != NO_NAME].tolist())})
+def _compact_names(names: list[str], *indexes: np.ndarray) -> tuple[list[str], list[np.ndarray]]:
+    """Drop unused names and repeats; the names come out sorted. Each index array is renumbered."""
+    indexes = [np.asarray(index, dtype=np.int64) for index in indexes]
+    used = sorted({names[i] for index in indexes for i in set(index[index != NO_NAME].tolist())})
     position = {name: at for at, name in enumerate(used)}
     lookup = np.array([position.get(name, NO_NAME) for name in names] + [NO_NAME], dtype=np.int32)
-    return used, lookup[index]
+    return used, [lookup[index] for index in indexes]
 
 
 def select(reaches: Reaches, keep: np.ndarray) -> Reaches:
@@ -114,7 +123,9 @@ def select(reaches: Reaches, keep: np.ndarray) -> Reaches:
     used = sorted(set(reaches.region_index[positions].tolist()))
     renumber = np.zeros(len(reaches.regions) + 1, dtype=np.uint8)
     renumber[used] = np.arange(len(used))
-    names, name_index = _compact_names(reaches.names, reaches.name_index[positions])
+    names, (name_index, ending_name_index) = _compact_names(
+        reaches.names, reaches.name_index[positions], reaches.ending_name_index[positions]
+    )
     return Reaches(
         kind=reaches.kind,
         regions=[reaches.regions[i] for i in used],
@@ -131,6 +142,7 @@ def select(reaches: Reaches, keep: np.ndarray) -> Reaches:
         names=names,
         name_index=name_index,
         reservoir=reaches.reservoir[positions],
+        ending_name_index=ending_name_index,
     )
 
 
@@ -141,9 +153,13 @@ def merge(first: Reaches, second: Reaches) -> Reaches:
     regions = list(first.regions) + [r for r in second.regions if r not in first.regions]
     second_index = np.array([regions.index(r) for r in second.regions], dtype=np.uint8)[second.region_index]
     shift = len(first.ids)
-    second_names = np.where(second.name_index == NO_NAME, NO_NAME, second.name_index.astype(np.int64) + len(first.names))
-    names, name_index = _compact_names(
-        list(first.names) + list(second.names), np.concatenate([first.name_index.astype(np.int64), second_names])
+    def shifted(index: np.ndarray) -> np.ndarray:
+        return np.where(index == NO_NAME, NO_NAME, index.astype(np.int64) + len(first.names))
+
+    names, (name_index, ending_name_index) = _compact_names(
+        list(first.names) + list(second.names),
+        np.concatenate([first.name_index.astype(np.int64), shifted(second.name_index)]),
+        np.concatenate([first.ending_name_index.astype(np.int64), shifted(second.ending_name_index)]),
     )
     return Reaches(
         kind=first.kind,
@@ -161,6 +177,7 @@ def merge(first: Reaches, second: Reaches) -> Reaches:
         names=names,
         name_index=name_index,
         reservoir=np.concatenate([first.reservoir, second.reservoir]),
+        ending_name_index=ending_name_index,
     )
 
 
@@ -195,12 +212,14 @@ def write(reaches: Reaches) -> bytes:
             raise ValueError("region index out of range")
         out += region_index.tobytes()
     out += encode.varints(reaches.lengths_m[order].astype(np.uint64))
-    names, name_index = _compact_names(reaches.names, reaches.name_index[order])
+    ending_names = np.where(ending != 0, reaches.ending_name_index[order], NO_NAME)
+    names, (name_index, ending_names) = _compact_names(reaches.names, reaches.name_index[order], ending_names)
     out += encode.varints(np.array([len(names)], dtype=np.uint64))
     for name in names:
         text = name.encode("utf-8")
         out += encode.varints(np.array([len(text)], dtype=np.uint64)) + text
     out += encode.varints((name_index.astype(np.int64) + 1).astype(np.uint64))
+    out += encode.varints((ending_names[ending != 0].astype(np.int64) + 1).astype(np.uint64))
     for position in order.tolist():
         out += encode.encode_line(reaches.lines[position] - origin)
     new_position = np.empty(len(order), dtype=np.int64)
@@ -248,7 +267,11 @@ def read(data: bytes) -> Reaches:
         pos += int(size)
     name_index, pos = encode.read_varints(data, count, pos)
     name_index = name_index.astype(np.int64).astype(np.int32) - 1
-    if count and int(name_index.max()) >= len(names):
+    with_ending = np.flatnonzero(ending != 0)
+    ending_names, pos = encode.read_varints(data, len(with_ending), pos)
+    ending_name_index = np.full(count, NO_NAME, dtype=np.int32)
+    ending_name_index[with_ending] = ending_names.astype(np.int64).astype(np.int32) - 1
+    if count and max(int(name_index.max()), int(ending_name_index.max())) >= len(names):
         raise ValueError("name index out of range")
     base = np.array(origin, dtype=np.int64)
     lines = []
@@ -264,5 +287,5 @@ def read(data: bytes) -> Reaches:
     if pos != len(data):
         raise ValueError("trailing bytes")
     return Reaches(kind, regions, origin, ids, downstream, orders, lengths.astype(np.int64), lines, branches, region_index, in_lake, ending,
-        names, name_index, reservoir,
+        names, name_index, reservoir, ending_name_index,
     )

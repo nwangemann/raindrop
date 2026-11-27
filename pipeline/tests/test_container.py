@@ -167,7 +167,7 @@ def test_lake_and_ending_flags_round_trip_with_the_order():
     reaches.ending = np.array([1, 0, 0], dtype=np.uint8)
     plain = container.write(sample())
     data = container.write(reaches)
-    assert len(data) == len(plain)  # the flags use spare bits of the order byte
+    assert len(data) == len(plain) + 1  # the flags use spare bits of the order byte; one byte for the ending's name
     back = container.read(data)
     assert back.orders.tolist() == [2, 3, 4]
     assert back.in_lake.tolist() == [False, True, True]
@@ -234,3 +234,22 @@ def test_rejects_name_index_out_of_range():
     data[table + len("Río Niño".encode()) + 2] = 9  # third reach's name index
     with pytest.raises(ValueError):
         container.read(bytes(data))
+
+
+def test_ending_names_round_trip_only_on_reaches_that_end_a_network():
+    reaches = named_sample()  # ids 300, 100, 200 before sorting
+    reaches.names = reaches.names + ["Gulf of Mexico", "Only Here"]
+    reaches.ending = np.array([2, 0, 0], dtype=np.uint8)
+    reaches.ending_name_index = np.array([3, 4, container.NO_NAME], dtype=np.int32)  # the second ends nothing
+    data = container.write(reaches)
+    back = container.read(data)
+    assert [back.ending_name_of(i) for i in range(3)] == [None, None, "Gulf of Mexico"]
+    assert back.names == ["Gulf of Mexico", "Lake Long", "Río Niño"] and b"Only Here" not in data
+    assert [back.name_of(i) for i in range(3)] == [None, "Río Niño", "Lake Long"]
+    merged = container.read(container.write(container.merge(other_region(), reaches)))
+    kept = container.select(merged, np.array(merged.regions)[merged.region_index] == 714)
+    assert [kept.ending_name_of(i) for i in range(3)] == [None, None, "Gulf of Mexico"]
+    # An ending without a name costs one byte and reads back as none.
+    reaches.ending_name_index = None
+    reaches.__post_init__()
+    assert container.read(container.write(reaches)).ending_name_of(2) is None

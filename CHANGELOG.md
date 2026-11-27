@@ -15,3 +15,4 @@
 - Data files, format version 5: river and lake names are stored with the reaches, ready to show, and a lake can be marked as a reservoir. Lakes are named from GeoNames points inside their outlines.
 - `RaindropCore`: a traced path becomes a journey of stages, one per river or lake, with descriptions for water that has no name ("A tributary of the Colorado River").
 - Data pipeline: lakes are named from Natural Earth's lake outlines first, then GeoNames points; every network's end is marked as the sea, an inland lake or a dry basin, using Natural Earth's coastline. A journey now knows that it reaches the sea.
+- Data files, format version 6: a network that reaches the sea records the sea's name, from Natural Earth's marine areas; a journey from Denver ends in the Gulf of Mexico, one from Aspen in the Gulf of California.

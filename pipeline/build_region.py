@@ -5,7 +5,7 @@ Usage: python build_region.py data/geoglows/streams_714.gpkg 714 out
 If `lakes_NNN.gpkg` lies beside the streams file, reaches that run through a
 lake are marked, and so is how each network ends (in an inland lake, or with
 Natural Earth's coastline archive in data/naturalearth/, at the sea or in a
-dry basin). If the Natural Earth river
+dry basin; with its marine areas archive too, the sea is named). If the Natural Earth river
 archives are in data/naturalearth/ and the GeoNames dump is at
 data/geonames/allCountries.zip, rivers and lakes are named; Natural Earth's
 lake archives in the same folder, when there, name lakes first.
@@ -25,6 +25,7 @@ from raindrop_pipeline.network import COORD_SCALE, load_cached
 NATURAL_EARTH = sorted(glob.glob("data/naturalearth/ne_10m_rivers_*.zip"))
 NATURAL_EARTH_LAKES = sorted(glob.glob("data/naturalearth/ne_10m_lakes*.zip"))
 COASTLINE = "data/naturalearth/ne_10m_coastline.zip"
+SEAS = "data/naturalearth/ne_10m_geography_marine_polys.zip"
 GEONAMES = "data/geonames/allCountries.zip"
 
 source, region, root = sys.argv[1], int(sys.argv[2]), sys.argv[3]
@@ -32,7 +33,7 @@ started = time.time()
 net = load_cached(source)
 stats = {}
 
-in_lake = ending = lake_of = region_lakes = None
+in_lake = ending = lake_of = region_lakes = at_sea = None
 lakes_file = os.path.join(os.path.dirname(source), f"lakes_{region}.gpkg")
 if os.path.exists(lakes_file):
     region_lakes = lakes.load_lakes(lakes_file)
@@ -63,7 +64,18 @@ if NATURAL_EARTH and os.path.exists(GEONAMES):
     )
     stats["reaches_named"] = int((name_index != names.NO_NAME).sum())
 
-stats.update(tiles.write_region(net, region, root, in_lake, ending, labels, name_index, reservoir))
+ending_name_index = None
+if at_sea is not None and os.path.exists(SEAS):
+    sea_list, sea_index = coast.sea_names(net, at_sea, coast.load_seas(SEAS))
+    labels = list(labels or [])
+    ending_name_index = np.where(sea_index >= 0, sea_index + len(labels), names.NO_NAME).astype(np.int32)
+    labels += sea_list
+    if name_index is None:
+        name_index = np.full(len(net), names.NO_NAME, dtype=np.int32)
+    stats["seas"] = {name: int((sea_index == at).sum()) for at, name in enumerate(sea_list)}
+    stats["mouths_without_a_sea"] = int((at_sea & (sea_index < 0)).sum())
+
+stats.update(tiles.write_region(net, region, root, in_lake, ending, labels, name_index, reservoir, ending_name_index))
 stats["reaches_in_lakes"] = 0 if in_lake is None else int(in_lake.sum())
 for label, kind in (("inland_lake", lakes.ENDING_INLAND_LAKE), ("ocean", lakes.ENDING_OCEAN), ("dry_basin", lakes.ENDING_DRY_SINK)):
     stats[f"{label}_endings"] = 0 if ending is None else int((ending == kind).sum())
