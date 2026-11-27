@@ -6,3 +6,4 @@
 - `RaindropCore` package: coordinate, journey model and journey cursor, with tests.
 - Data pipeline: GeoPackage reader, reach graph with snapping and downstream tracing, polyline encoder; golden journeys pass on the Mississippi basin.
 - Decisions: GEOGLOWS v2 as the river network (ADR 2); tiles plus trunk data layout (ADR 3).
+- Data pipeline: binary tile and trunk files with headwater branches, a reference tracer over them, and a one-region build.

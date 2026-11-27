@@ -1,6 +1,6 @@
 # ADR 3: One-degree tiles plus a per-region trunk file
 
-Date: 2026-11-27. Status: accepted (layout); byte-level format still to be specified.
+Date: 2026-11-27. Status: accepted and implemented in the pipeline (`container.py`, `tiles.py`).
 
 ## Context
 
@@ -20,13 +20,21 @@ Sizes are geometry only, before general-purpose compression, which removes a fur
 ## Decision
 
 - **Simplify to 60 m** (Douglas-Peucker) and quantize to 0.00001 degrees (about 1 m).
-- **Tiles:** one file per one-degree cell holding every reach that starts in it: id, downstream id, order, length, geometry. The tile for a point is found by rounding its coordinates down, so no index is needed beyond a small list of which tiles exist.
+- **Tiles:** one file per one-degree cell holding every reach that passes through it: id, downstream id, order, length, geometry. A reach crossing a cell edge is stored in each cell it touches. The tile for a point is found by rounding its coordinates down, so no index is needed beyond a small list of which tiles exist.
+- **Headwater branches:** the smallest reaches in the source carry the two or three headwater streams that meet at their upstream end. These are stored with the reach as branches, without ids of their own, so a drop can land on one and the journey starts along it.
 - **Trunk:** one file per source region holding all reaches of order 6 and above. It is fetched once and cached.
-- **Tracing on the device:** snap to the nearest reach in the tile, follow downstream links within the tile, and continue in the trunk once the chain reaches order 6. If a low-order chain leaves the tile first, fetch the neighbouring tile.
+- **Tracing on the device:** snap to the nearest reach or branch in the tile, follow downstream links within the tile, and continue in the trunk once the chain reaches order 6. If a chain leaves the tile first, look in the trunk, then in the tile where the last reach ended.
+- **One container format** for both kinds of file, documented at the top of `pipeline/raindrop_pipeline/container.py`: a short header, then columns (ids, downstream links, orders, lengths) and geometry, all as variable-length integers. Lines run upstream to downstream.
+
+## Result on the Mississippi region
+
+Built files: 424 tiles totalling 17.2 MB (median 46 KB, largest 66 KB) and a 510 KB trunk of 13,687 reaches. The build takes about a minute.
+
+A reference tracer that reads only these files reproduces the source network's chain of reaches exactly for the five golden journeys. Each needed one tile and the trunk (two tiles when the start is near a tile edge): about 550 to 600 KB for a first journey, about 45 KB for later ones in the same region. On 200 random points, snapping against the tiles picks the same reach as snapping against the full-resolution source more than 90 percent of the time; the rest are near-ties moved by simplification.
 
 ## Consequences
 
-- A first tap costs about one tile (around 45 KB with attributes) plus the region's trunk (under 0.5 MB for the largest North American region). Later taps in the same region cost one tile.
-- By scaling from this region (3.2 percent of the global reach count), the whole world is roughly 450 MB of tiles in about 13,000 files and 13 MB of trunks. These are estimates until the global build runs.
+- A first tap costs one tile plus the region's trunk. Later taps in the same region cost one tile.
+- By scaling from this region (3.2 percent of the global reach count), the whole world is roughly 540 MB of tiles in about 13,000 files and 16 MB of trunks. These are estimates until the global build runs.
 - Journeys that cross a source-region boundary need the next region's trunk; the trunk must record where its exits lead.
 - Simplification at 60 m is invisible at the zoom levels a journey is viewed at, but the path will not hug a meander when zoomed far in.

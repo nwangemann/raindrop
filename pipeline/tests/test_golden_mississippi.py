@@ -94,3 +94,62 @@ def test_no_cycles_and_every_reach_terminates(net):
     # Spot-check a spread of reaches; trace() raises on a cycle.
     for index in range(0, len(net), max(1, len(net) // 2000)):
         net.trace(index)
+
+
+# --- The same journeys using only the published tile and trunk files. ---
+
+OUT = os.path.join(os.path.dirname(__file__), "..", "out")
+needs_tiles = pytest.mark.skipif(
+    not os.path.exists(os.path.join(OUT, "trunk", "714.bin")),
+    reason="tiles not built (python build_region.py data/geoglows/streams_714.gpkg 714 out)",
+)
+
+
+@needs_tiles
+@pytest.mark.parametrize("name,start,waypoints,length_range", JOURNEYS, ids=[j[0] for j in JOURNEYS])
+def test_tile_journey_matches_source_network(net, name, start, waypoints, length_range):
+    from raindrop_pipeline.tiles import TileTracer
+
+    tracer = TileTracer(OUT)
+    reach_id, snap_km, tile, _ = tracer.snap(*start)
+    assert snap_km < 5
+    path = tracer.trace(reach_id, tile)
+
+    # Identical chain of reaches to tracing the source network from the same reach.
+    source_index = int((net.linkno == reach_id).nonzero()[0][0])
+    expected = [int(net.linkno[i]) for i in net.trace(source_index)]
+    assert [step[0] for step in path] == expected
+    assert length_range[0] < sum(step[2] for step in path) / 1000 < length_range[1]
+
+    # Geometry is continuous and ends in the Gulf.
+    for (_, _, _, a), (_, _, _, b) in zip(path, path[1:]):
+        assert abs(a[-1] - b[0]).max() <= 1
+    end = path[-1][3][-1] * 1e-5
+    assert 28.5 < end[1] < 30.5 and -92.5 < end[0] < -88.5
+
+    # A journey should need few files: tiles until the trunk takes over.
+    tile_fetches = [f for f in tracer.fetched if f.startswith("tiles")]
+    assert tracer.fetched.count("trunk/714.bin") == 1
+    assert len(tile_fetches) <= 4, tracer.fetched
+
+
+@needs_tiles
+def test_tile_snap_agrees_with_source_network(net):
+    from raindrop_pipeline.tiles import TileTracer
+
+    tracer = TileTracer(OUT)
+    rng = __import__("numpy").random.default_rng(7)
+    agree = total = 0
+    for _ in range(200):
+        lon, lat = rng.uniform(-104, -84), rng.uniform(33, 46)
+        try:
+            source_reach, source_km = net.nearest_reach(lon, lat, search_deg=0.3)
+        except LookupError:
+            continue
+        reach_id, km, _, _ = tracer.snap(lon, lat)
+        total += 1
+        # Simplified geometry may move a line by up to the 60 m tolerance.
+        assert km <= source_km + 0.1
+        agree += int(net.linkno[source_reach]) == reach_id
+    assert total > 150
+    assert agree / total > 0.9

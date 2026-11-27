@@ -26,6 +26,8 @@ Sources: the `licenses.md` file at the root of the public `geoglows-v2` bucket; 
 
 Measured on region 714 (the Mississippi basin): 223,906 reaches, stream orders 2 to 9 (the smallest headwater channels are not in the data), 91 million vertices, 829,000 km of channel. Every reach leads to an outlet and there are no cycles. The companion lakes file marks 314 lakes with the reaches that run through them and their outlet; it has no lake names.
 
+Two properties of the geometry that the pipeline has to handle: each reach is a multi-part line whose parts run downstream to upstream, and a lowest-order reach includes its headwater streams as extra parts (102,032 of them in this region). After separating main channels from headwaters, every reach ends exactly where the next begins, and geometry lengths match the length attribute to within 0.2 percent.
+
 ## Known limits of this approach
 
 - Small streams are often unnamed in the source data.

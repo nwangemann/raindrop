@@ -47,3 +47,7 @@ Create the environment with `python3 -m venv pipeline/.venv && pipeline/.venv/bi
 - `python3 -I pipeline/inspect_gpkg.py -v FILE` prints tables, extents and sample rows.
 - `load_cached` writes a `.npz` beside the source file; the first load of a region takes a while.
 - A partly downloaded `.gpkg` exists on disk but cannot be opened ("database disk image is malformed"); the golden tests error rather than skip until the download finishes.
+- Build one region: `cd pipeline && .venv/bin/python build_region.py data/geoglows/streams_714.gpkg 714 out` (about a minute). The tile golden tests skip until `out/trunk/714.bin` exists. The full pipeline suite takes about 30 s with data present.
+- Source geometry is MultiLineString, parts ordered downstream to upstream, and order-2 reaches carry their headwater streams as extra parts. Never concatenate parts blindly; `network.split_parts` handles it.
+- The source `.gpkg` has no index on `LINKNO`: `where LINKNO = ?` scans 1.6 GB each time. Build a `LINKNO -> fid` dict in one pass and query by `fid`.
+- When printing diagnostics about paths or lakes, summarise; a single journey touches hundreds of reaches.

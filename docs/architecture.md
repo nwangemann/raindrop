@@ -25,7 +25,7 @@ Planned here: decoding tile and trunk files, snapping a point to the nearest riv
 
 Python with numpy only. So far: a GeoPackage reader (`gpkg.py`), the reach graph with snapping and downstream tracing (`network.py`), and polyline simplification and compact encoding (`encode.py`). Tracing is verified on the Mississippi region against known journeys (for example Denver to the Gulf of Mexico: 864 reaches, 4,153 km).
 
-The published layout is one-degree tiles for the reaches near a point plus one trunk file of large rivers per region; see [ADR 3](adr/0003-data-file-layout.md). The tile and trunk writers, and the byte-level format, are not built yet. Sources are in [data-sources.md](data-sources.md).
+The published layout is one-degree tiles for the reaches near a point plus one trunk file of large rivers per region; see [ADR 3](adr/0003-data-file-layout.md). The writers and a reference tracer that reads only the published files are in `container.py` and `tiles.py`; `build_region.py` builds one region. The app-side reader, the global build and hosting are not built yet. Sources are in [data-sources.md](data-sources.md).
 
 ## Rules
 
