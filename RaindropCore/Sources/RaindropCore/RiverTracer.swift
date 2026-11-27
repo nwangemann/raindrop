@@ -25,6 +25,10 @@ public struct TracedReach: Sendable {
     public let order: Int
     public let lengthM: Int
     public let points: [QuantizedPoint]
+    /// True if the reach runs through a lake or reservoir.
+    public let isInLake: Bool
+    /// How the journey ends; set at most on the last reach, and nil when not known.
+    public let ending: ReachFile.Ending?
 }
 
 public enum TraceError: Error, Equatable {
@@ -97,10 +101,13 @@ public struct RiverTracer: Sendable {
             let id = file.ids[position]
             guard seen.insert(id).inserted else { throw TraceError.cycle(id) }
             let line = Array(file.line(position))
-            path.append(
-                TracedReach(id: id, order: Int(file.orders[position]), lengthM: Int(file.lengthsM[position]), points: line)
-            )
             let next = file.downstream[position]
+            path.append(
+                TracedReach(
+                    id: id, order: Int(file.orders[position]), lengthM: Int(file.lengthsM[position]), points: line,
+                    isInLake: file.isInLake(position), ending: next == ReachFile.noDownstream ? file.ending(position) : nil
+                )
+            )
             if next == ReachFile.noDownstream { return path }
             guard let end = line.last else { throw TraceError.reachNotFound(next) }
             (file, position) = try await locate(next, after: position, in: file, endingAt: end)

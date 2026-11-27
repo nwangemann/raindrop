@@ -98,6 +98,25 @@ def test_tile_journey_matches_source_network(net, name, start, end, waypoints, l
 
 
 @needs_tiles
+@pytest.mark.parametrize(
+    "start,ends_in_lake,passes_lake",
+    [((-111.891, 40.7608), True, True), ((-108.5506, 39.0639), False, True), ((-116.87, 36.46), False, False)],
+    ids=["Salt Lake City", "Grand Junction", "Furnace Creek"],
+)
+def test_tiles_carry_lakes_and_endings(start, ends_in_lake, passes_lake):
+    from raindrop_pipeline.tiles import TileTracer
+
+    tracer = TileTracer(OUT)
+    reach_id, _, tile, _ = tracer.snap(*start)
+    details = []
+    tracer.trace(reach_id, tile, details)
+    assert (details[-1][1] == 1) == ends_in_lake
+    assert all(ending == 0 for _, ending in details[:-1])
+    assert any(in_lake for in_lake, _ in details) == passes_lake
+    assert details[-1][0] == ends_in_lake
+
+
+@needs_tiles
 @pytest.mark.skipif(
     not os.path.exists(os.path.join(OUT, "trunk", "714.bin")), reason="region 714 not built into the same folder"
 )

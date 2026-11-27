@@ -106,3 +106,36 @@ def mercator_to_lonlat(xy: np.ndarray) -> np.ndarray:
     lon = np.degrees(xy[:, 0] / EARTH_RADIUS_M)
     lat = np.degrees(2.0 * np.arctan(np.exp(xy[:, 1] / EARTH_RADIUS_M)) - np.pi / 2.0)
     return np.column_stack([lon, lat])
+
+
+def decode_polygons(blob: bytes) -> list[list[np.ndarray]]:
+    """Decode a Polygon or MultiPolygon blob into polygons, each a list of rings of (x, y).
+
+    The first ring of a polygon is its outline; any others are holes.
+    """
+    pos = wkb_offset(blob)
+
+    def polygon(pos: int, endian: str, dims: int) -> tuple[list[np.ndarray], int]:
+        (ring_count,) = struct.unpack_from(endian + "I", blob, pos)
+        pos += 4
+        rings = []
+        for _ in range(ring_count):
+            ring, pos = _read_points(blob, pos, endian, dims)
+            rings.append(ring)
+        return rings, pos
+
+    endian, kind, dims, pos = _read_header(blob, pos)
+    if kind == 3:
+        return [polygon(pos, endian, dims)[0]]
+    if kind == 6:
+        (parts,) = struct.unpack_from(endian + "I", blob, pos)
+        pos += 4
+        polygons = []
+        for _ in range(parts):
+            part_endian, part_kind, part_dims, pos = _read_header(blob, pos)
+            if part_kind != 3:
+                raise ValueError(f"unexpected part type {part_kind}")
+            rings, pos = polygon(pos, part_endian, part_dims)
+            polygons.append(rings)
+        return polygons
+    raise ValueError(f"unsupported geometry type {kind}")

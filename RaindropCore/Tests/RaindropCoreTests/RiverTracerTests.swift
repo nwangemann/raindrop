@@ -55,6 +55,21 @@ private let denver = Coordinate(latitude: 39.7392, longitude: -104.9903)
     #expect(trunk.orders.allSatisfy { $0 >= 6 })
     #expect(trunk.index(of: 760_021_611) != nil)
     #expect(trunk.index(of: 1) == nil)
+    // Lakes and endings, as counted by the pipeline for the same file.
+    #expect((0..<trunk.count).count { trunk.isInLake($0) } == 1958)
+    let endings = (0..<trunk.count).filter { trunk.ending($0) != nil }
+    #expect(endings.map { trunk.ids[$0] } == [760_084_906])
+    #expect(endings.allSatisfy { trunk.ending($0) == .inlandLake && trunk.downstream[$0] == ReachFile.noDownstream })
+    #expect(trunk.orders.max() == 9)
+}
+
+@Test func coloradoTrunkMarksInlandLakeEndings() async throws {
+    let trunk = try await FixtureSource().trunk(region: 703)
+    #expect((0..<trunk.count).count { trunk.isInLake($0) } == 710)
+    let endings = (0..<trunk.count).filter { trunk.ending($0) != nil }
+    #expect(endings.count == 5)
+    #expect(endings.allSatisfy { trunk.ending($0) == .inlandLake && trunk.isInLake($0) })
+    #expect(endings.map { trunk.ids[$0] }.contains(710_504_497))
 }
 
 @Test func denverJourneyMatchesPipelineReference() async throws {
@@ -83,6 +98,11 @@ private let denver = Coordinate(latitude: 39.7392, longitude: -104.9903)
     // Stream order never falls on the way down.
     #expect(zip(path, path.dropFirst()).allSatisfy { $0.order <= $1.order })
 
+    // The Missouri's reservoirs lie upstream of where this journey joins it, and
+    // the data cannot yet tell that the journey ends in the sea.
+    #expect(path.count { $0.isInLake } == 0)
+    #expect(path.last?.ending == nil)
+
     // One tile and the trunk: nothing else was read.
     #expect(await source.requests == ["tiles/-105/39.bin", "trunk/714.bin"])
 }
@@ -96,6 +116,8 @@ private let denver = Coordinate(latitude: 39.7392, longitude: -104.9903)
     let regions = (0..<tile.count).map { tile.region(of: $0) }
     #expect(regions.count { $0 == 714 } == 118)
     #expect(regions.count { $0 == 703 } == 500)
+    #expect((0..<tile.count).count { tile.isInLake($0) } == 9)
+    #expect(tile.orders.max() == 5)
     // A one-region file answers with its only region.
     let denverTile = try #require(try await source.tile(lon: -105, lat: 39))
     #expect(denverTile.region(of: 0) == 714)
@@ -122,9 +144,36 @@ func journeyFromTheDivideAsksOnlyForItsOwnTrunk(
     #expect(await source.requests == ["tiles/-107/39.bin", "trunk/\(region).bin"])
 }
 
+/// A file with one reach (id 5, no downstream, length 100 m, a one-point line) and the given order byte.
+private func oneReachFile(orderByte: UInt8) -> Data {
+    Data([0x52, 0x44, 0x52, 0x50, 4, 1, 1, 0xCA, 0x02] + [0, 0, 0, 0, 0, 0, 0, 0] + [1, 5, 0, orderByte, 100, 1, 2, 2, 0])
+}
+
+@Test func orderByteCarriesLakeFlagAndEnding() throws {
+    let plain = try ReachFile(data: oneReachFile(orderByte: 7))
+    #expect(plain.orders == [7] && !plain.isInLake(0) && plain.ending(0) == nil)
+    let lakeEnd = try ReachFile(data: oneReachFile(orderByte: 7 | 0x10 | 1 << 5))
+    #expect(lakeEnd.orders == [7] && lakeEnd.isInLake(0) && lakeEnd.ending(0) == .inlandLake)
+    #expect(try ReachFile(data: oneReachFile(orderByte: 3 | 2 << 5)).ending(0) == .ocean)
+    #expect(try ReachFile(data: oneReachFile(orderByte: 3 | 3 << 5)).ending(0) == .dryBasin)
+}
+
+@Test func traceReportsLakeAndEndingOfTheLastReach() async throws {
+    struct OneFile: ReachFileSource {
+        let file: ReachFile
+        func tile(lon: Int, lat: Int) async throws -> ReachFile? { lon == 0 && lat == 0 ? file : nil }
+        func trunk(region: Int) async throws -> ReachFile { file }
+    }
+    let file = try ReachFile(data: oneReachFile(orderByte: 4 | 0x10 | 1 << 5))
+    let tracer = RiverTracer(source: OneFile(file: file))
+    let path = try await tracer.trace(from: try await tracer.land(at: Coordinate(latitude: 0.00002, longitude: 0.00002)))
+    #expect(path.count == 1)
+    #expect(path[0].isInLake && path[0].ending == .inlandLake && path[0].order == 4)
+}
+
 @Test func rejectsRegionIndexOutOfRange() throws {
     // Two regions, one reach (id 5, no downstream, order 2) whose region index is 2.
-    var bytes: [UInt8] = [0x52, 0x44, 0x52, 0x50, 3, 0, 2, 0xCA, 0x02, 0xBF, 0x02]
+    var bytes: [UInt8] = [0x52, 0x44, 0x52, 0x50, 4, 0, 2, 0xCA, 0x02, 0xBF, 0x02]
     bytes += [0, 0, 0, 0, 0, 0, 0, 0]  // origin
     bytes += [1, 5, 0, 2]  // count, id, link, order
     let tail: [UInt8] = [100, 1, 2, 2, 0]  // length, one-point line, no branches

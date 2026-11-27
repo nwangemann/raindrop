@@ -4,14 +4,16 @@ Tiles and trunks share this layout (all integers little-endian; "varint" is
 unsigned LEB128, "svarint" is zigzag then varint):
 
     magic        4 bytes  "RDRP"
-    version      u8       3
+    version      u8       4
     kind         u8       0 = tile, 1 = trunk
     regions      u8 n, then n * u16   source regions with reaches in this file
     origin       i32 lon, i32 lat     in units of 1e-5 degrees
     count        varint               number of reaches
     ids          count * varint       ascending; first absolute, then differences
     downstream   count * varint       0 = none, else zigzag(downstream id - id) + 1
-    orders       count * u8           Strahler order
+    orders       count * u8           bits 0-3: Strahler order; bit 4: the reach runs through a lake;
+                                      bits 5-6: how the journey ends, on a network's last reach
+                                      (0 = not known, 1 = inland lake, 2 = ocean, 3 = dry basin)
     region index count * u8           position in `regions` of each reach's region;
                                       present only when the file has more than one region
     lengths      count * varint       metres
@@ -37,7 +39,7 @@ import numpy as np
 from . import encode
 
 MAGIC = b"RDRP"
-VERSION = 3
+VERSION = 4
 KIND_TILE = 0
 KIND_TRUNK = 1
 QUANTUM = 1e-5  # degrees per coordinate unit
@@ -56,10 +58,16 @@ class Reaches:
     lines: list[np.ndarray]  # each (n, 2) int64 in coordinate units, absolute
     branches: list[tuple[int, np.ndarray]] = field(default_factory=list)  # (reach position, line)
     region_index: np.ndarray | None = None  # per reach, position in `regions`; None = all the first
+    in_lake: np.ndarray | None = None  # bool per reach; None = none
+    ending: np.ndarray | None = None  # uint8 per reach, 0-3; None = not known
 
     def __post_init__(self):
         if self.region_index is None:
             self.region_index = np.zeros(len(self.ids), dtype=np.uint8)
+        if self.in_lake is None:
+            self.in_lake = np.zeros(len(self.ids), dtype=bool)
+        if self.ending is None:
+            self.ending = np.zeros(len(self.ids), dtype=np.uint8)
 
     def region_of(self, position: int) -> int:
         """The source region a reach belongs to."""
@@ -90,6 +98,8 @@ def select(reaches: Reaches, keep: np.ndarray) -> Reaches:
         lines=[reaches.lines[i] for i in positions.tolist()],
         branches=[(int(new_position[p]), line) for p, line in reaches.branches if keep[p]],
         region_index=renumber[reaches.region_index[positions]],
+        in_lake=reaches.in_lake[positions],
+        ending=reaches.ending[positions],
     )
 
 
@@ -111,6 +121,8 @@ def merge(first: Reaches, second: Reaches) -> Reaches:
         lines=list(first.lines) + list(second.lines),
         branches=list(first.branches) + [(p + shift, line) for p, line in second.branches],
         region_index=np.concatenate([first.region_index.astype(np.uint8), second_index]),
+        in_lake=np.concatenate([first.in_lake, second.in_lake]),
+        ending=np.concatenate([first.ending, second.ending]),
     )
 
 
@@ -132,7 +144,11 @@ def write(reaches: Reaches) -> bytes:
     out += encode.varints(np.array([len(ids)], dtype=np.uint64))
     out += encode.varints(np.diff(ids, prepend=0).astype(np.uint64))
     out += encode.varints(links)
-    out += reaches.orders[order].astype(np.uint8).tobytes()
+    orders = reaches.orders[order].astype(np.uint8)
+    ending = reaches.ending[order].astype(np.uint8)
+    if (len(orders) and int(orders.max()) > 15) or (len(ending) and int(ending.max()) > 3):
+        raise ValueError("stream order or ending out of range")
+    out += (orders | (reaches.in_lake[order].astype(np.uint8) << 4) | (ending << 5)).tobytes()
     if len(reaches.regions) > 1:
         region_index = reaches.region_index[order].astype(np.uint8)
         if len(region_index) and int(region_index.max()) >= len(reaches.regions):
@@ -168,7 +184,8 @@ def read(data: bytes) -> Reaches:
     links, pos = encode.read_varints(data, count, pos)
     links = links.astype(np.int64)
     downstream = np.where(links == 0, NO_DOWNSTREAM, ids + encode.unzigzag(np.maximum(links - 1, 0)))
-    orders = np.frombuffer(data, dtype=np.uint8, count=count, offset=pos)
+    packed = np.frombuffer(data, dtype=np.uint8, count=count, offset=pos)
+    orders, in_lake, ending = packed & 0x0F, (packed & 0x10) != 0, (packed >> 5) & 0x03
     pos += count
     region_index = None
     if region_count > 1:
@@ -190,4 +207,4 @@ def read(data: bytes) -> Reaches:
         branches.append((int(parent), line + base))
     if pos != len(data):
         raise ValueError("trailing bytes")
-    return Reaches(kind, regions, origin, ids, downstream, orders, lengths.astype(np.int64), lines, branches, region_index)
+    return Reaches(kind, regions, origin, ids, downstream, orders, lengths.astype(np.int64), lines, branches, region_index, in_lake, ending)

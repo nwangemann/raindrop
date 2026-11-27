@@ -184,3 +184,18 @@ def test_trace_from_boundary_tile_reads_only_its_own_regions_trunk(root):
     reach, _, tile, _ = east.snap(-100.5, 40.5)
     assert [step[0] for step in east.trace(reach, tile)] == [10, 11, 12, 13]
     assert east.fetched == ["tiles/-101/40.bin", "trunk/714.bin"]
+
+
+def test_lake_and_ending_flags_reach_tiles_trunk_and_tracer(tmp_path):
+    net = network()  # reaches 10, 11, 12, 13, 14
+    in_lake = np.array([False, True, True, False, False])
+    ending = np.array([0, 0, 0, 1, 0], dtype=np.uint8)
+    tiles.write_region(net, 714, str(tmp_path), in_lake, ending)
+    assert read_tile(str(tmp_path), (-101, 40)).in_lake.tolist() == [False, True]
+    tracer = tiles.TileTracer(str(tmp_path))
+    reach, _, tile, _ = tracer.snap(-100.5, 40.5)
+    details = []
+    path = tracer.trace(reach, tile, details)
+    assert [step[0] for step in path] == [10, 11, 12, 13]
+    # Reaches 12 and 13 are read from the trunk.
+    assert details == [(False, 0), (True, 0), (True, 0), (False, 1)]

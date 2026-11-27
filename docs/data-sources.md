@@ -38,7 +38,7 @@ A second region, 703 (the Colorado River and the Great Basin), has 74,226 reache
 
 In both regions no reach flows into another region. Whether that holds for every region is not yet checked.
 
-The data marks the end of a network but not what kind of end it is. The lakes file flags inland lakes (28 in region 703) and names the reach each one ends at, which identifies endings like the Great Salt Lake. An inland sink with no lake, such as Badwater Basin, looks the same as a river mouth; telling them apart will need a coastline.
+The data marks the end of a network but not what kind of end it is. The lakes file gives each lake's outline, the reaches that feed it and the reach that leaves it. From these the pipeline marks every reach that runs through a lake (7,396 reaches in region 714, 2,188 in region 703) and every network that ends inside one (16 and 11): journeys from Salt Lake City and Provo end in the Great Salt Lake, Palm Springs in the Salton Sea, and a journey down the Colorado passes through Lake Powell, Lake Mead, Lake Mohave and Lake Havasu. Both marks are stored in the data files. The file's own inland-lake flag is not used: it is set on lakes that the network flows out of. An inland sink with no lake, such as Badwater Basin, looks the same as a river mouth; telling them apart will need a coastline. Lakes are not named yet, and only the larger ones are in the file (none of Denver's reservoirs, for example).
 
 ## Known limits of this approach
 

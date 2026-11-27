@@ -158,3 +158,41 @@ def test_rejects_region_index_out_of_range():
     data[at] = 2
     with pytest.raises(ValueError):
         container.read(bytes(data))
+
+
+def test_lake_and_ending_flags_round_trip_with_the_order():
+    reaches = sample()
+    # Given in the unsorted order of `sample`: ids 300, 100, 200.
+    reaches.in_lake = np.array([True, False, True])
+    reaches.ending = np.array([1, 0, 0], dtype=np.uint8)
+    plain = container.write(sample())
+    data = container.write(reaches)
+    assert len(data) == len(plain)  # the flags use spare bits of the order byte
+    back = container.read(data)
+    assert back.orders.tolist() == [2, 3, 4]
+    assert back.in_lake.tolist() == [False, True, True]
+    assert back.ending.tolist() == [0, 0, 1]
+    assert container.read(plain).in_lake.tolist() == [False] * 3
+
+
+def test_flags_survive_select_and_merge():
+    first = sample()
+    first.in_lake = np.array([True, False, False])
+    second = other_region()
+    second.ending = np.array([3, 0], dtype=np.uint8)
+    merged = container.read(container.write(container.merge(first, second)))
+    by_id = {int(i): (bool(l), int(e)) for i, l, e in zip(merged.ids, merged.in_lake, merged.ending)}
+    assert by_id[760000300] == (True, 0) and by_id[730000050] == (False, 3) and by_id[760000150] == (False, 0)
+    kept = container.select(merged, merged.ending == 3)
+    assert kept.ids.tolist() == [730000050] and kept.ending.tolist() == [3]
+
+
+def test_rejects_order_or_ending_too_large_for_its_bits():
+    big = sample()
+    big.orders = np.array([16, 2, 3], dtype=np.uint8)
+    with pytest.raises(ValueError):
+        container.write(big)
+    bad = sample()
+    bad.ending = np.array([4, 0, 0], dtype=np.uint8)
+    with pytest.raises(ValueError):
+        container.write(bad)

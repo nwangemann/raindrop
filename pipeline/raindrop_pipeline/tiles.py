@@ -70,7 +70,7 @@ def trunk_path(root: str, region: int) -> str:
     return os.path.join(root, "trunk", f"{region}.bin")
 
 
-def _subset(net: Network, lines, branch_lines, indexes: np.ndarray, kind: int, region: int, origin) -> Reaches:
+def _subset(net: Network, lines, branch_lines, indexes: np.ndarray, kind: int, region: int, origin, in_lake, ending) -> Reaches:
     downstream = np.where(
         net.downstream[indexes] == NO_LINK,
         np.where(net.downstream_linkno[indexes] > 0, net.downstream_linkno[indexes], NO_DOWNSTREAM),
@@ -90,10 +90,14 @@ def _subset(net: Network, lines, branch_lines, indexes: np.ndarray, kind: int, r
         lengths_m=np.round(net.length_m[indexes]).astype(np.int64),
         lines=[lines[i] for i in indexes.tolist()],
         branches=branches,
+        in_lake=None if in_lake is None else in_lake[indexes],
+        ending=None if ending is None else ending[indexes],
     )
 
 
-def write_region(net: Network, region: int, root: str) -> dict:
+def write_region(
+    net: Network, region: int, root: str, in_lake: np.ndarray | None = None, ending: np.ndarray | None = None
+) -> dict:
     """Write all tiles and the trunk for one region. Returns size statistics.
 
     A reach, with its branches, goes into every tile that any of them touches.
@@ -103,6 +107,9 @@ def write_region(net: Network, region: int, root: str) -> dict:
     A tile that already exists under `root` keeps the reaches other regions
     put there; this region's reaches in it are replaced. So regions can be
     built into one folder in any order, and rebuilt.
+
+    `in_lake` (bool per reach) and `ending` (a `lakes.ENDING_` value per
+    reach) are stored with each reach when given.
     """
     lines = simplified_lines(net)
     branch_lines = simplified_branches(net)
@@ -118,7 +125,7 @@ def write_region(net: Network, region: int, root: str) -> dict:
     shared = 0
     for tile, indexes in members.items():
         origin = (tile[0] * UNITS_PER_DEGREE, tile[1] * UNITS_PER_DEGREE)
-        reaches = _subset(net, lines, branch_lines, np.array(indexes), KIND_TILE, region, origin)
+        reaches = _subset(net, lines, branch_lines, np.array(indexes), KIND_TILE, region, origin, in_lake, ending)
         path = tile_path(root, tile)
         if os.path.exists(path):
             with open(path, "rb") as handle:
@@ -136,7 +143,7 @@ def write_region(net: Network, region: int, root: str) -> dict:
     trunk_indexes = np.flatnonzero(net.order >= TRUNK_MIN_ORDER)
     starts = np.array([lines[i][0] for i in trunk_indexes.tolist()])
     origin = tuple(int(v) for v in starts.min(axis=0))
-    trunk = container.write(_subset(net, lines, None, trunk_indexes, KIND_TRUNK, region, origin))
+    trunk = container.write(_subset(net, lines, None, trunk_indexes, KIND_TRUNK, region, origin, in_lake, ending))
     os.makedirs(os.path.dirname(trunk_path(root, region)), exist_ok=True)
     with open(trunk_path(root, region), "wb") as handle:
         handle.write(trunk)
@@ -231,8 +238,11 @@ class TileTracer:
             raise LookupError(f"no river data near ({lon}, {lat})")
         return best[1], best[0], best[2], best[3]
 
-    def trace(self, reach_id: int, tile: Reaches) -> list[tuple[int, int, int, np.ndarray]]:
-        """Follow a reach downstream. Returns (id, order, length m, line) per reach."""
+    def trace(self, reach_id: int, tile: Reaches, details: list | None = None) -> list[tuple[int, int, int, np.ndarray]]:
+        """Follow a reach downstream. Returns (id, order, length m, line) per reach.
+
+        If `details` is a list, (in lake, ending) is appended to it for each reach.
+        """
         path = []
         source, position = tile, tile.index_of(reach_id)
         if position < 0:
@@ -245,6 +255,8 @@ class TileTracer:
             seen.add(current)
             line = source.lines[position]
             path.append((current, int(source.orders[position]), int(source.lengths_m[position]), line))
+            if details is not None:
+                details.append((bool(source.in_lake[position]), int(source.ending[position])))
             nxt = int(source.downstream[position])
             if nxt == NO_DOWNSTREAM:
                 return path

@@ -50,7 +50,7 @@ Eleven known journeys get the expected sequence of rivers, for example Denver: C
 
 ## Consequences
 
-- Large rivers are named almost everywhere; small streams about a third of the time in a wet region and less in a dry one. The wording for an unnamed stretch ("a tributary of the Colorado River") matters as much as coverage.
+- Large rivers are named almost everywhere; small streams about a third of the time in a wet region and less in a dry one. This coverage is accepted: no further name source is added, and an unnamed stretch is described by the river it leads to ("a tributary of the Colorado River").
 - How often a name from a point lands on the wrong stream is not measured. The rules above prefer leaving a stream unnamed. The cases known to go wrong: a tributary larger than the named river it joins takes the river's name upstream of the junction when the gazetteer has no point there, and a stream missing from the network whose mouth happens to lie at another junction gives that junction's tributary its name.
 - Natural Earth has its own oddities, which are copied: a stretch above the South Fork Republican is labelled Republican. About one journey in 200 in the Mississippi region meets a name, then another, then the first again.
 - Where no gazetteer point confirms a line name, the name stays bare ("Mississippi", "South Platte"). The stage builder must decide how to show these.

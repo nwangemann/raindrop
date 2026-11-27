@@ -30,6 +30,15 @@ public struct ReachFile: Sendable {
         case trunk = 1
     }
 
+    /// How a journey ends, recorded on the last reach of a network.
+    public enum Ending: UInt8, Sendable {
+        /// A lake with no outflow, such as the Great Salt Lake.
+        case inlandLake = 1
+        case ocean = 2
+        /// A basin with no outflow and no lake, such as Death Valley.
+        case dryBasin = 3
+    }
+
     public enum DecodeError: Error, Equatable {
         case notARaindropFile
         case unsupportedVersion(UInt8)
@@ -38,7 +47,7 @@ public struct ReachFile: Sendable {
         case invalid(String)
     }
 
-    public static let supportedVersion: UInt8 = 3
+    public static let supportedVersion: UInt8 = 4
     public static let noDownstream: Int64 = -1
 
     public let kind: Kind
@@ -47,7 +56,10 @@ public struct ReachFile: Sendable {
     public let ids: [Int64]
     /// Id of the next reach downstream, or `noDownstream`.
     public let downstream: [Int64]
+    /// Strahler stream order of each reach.
     public let orders: [UInt8]
+    /// The file's order bytes: the order in bits 0-3, a lake flag in bit 4, the ending in bits 5-6.
+    private let packedOrders: [UInt8]
     public let lengthsM: [Int32]
     /// Position in `regions` of each reach's region. Empty when the file has one region.
     private let regionIndex: [UInt8]
@@ -77,6 +89,16 @@ public struct ReachFile: Sendable {
     /// The source region a reach belongs to; its trunk file continues the reach.
     public func region(of index: Int) -> Int? {
         regionIndex.isEmpty ? regions.first : regions[Int(regionIndex[index])]
+    }
+
+    /// True if the reach runs through a lake or reservoir.
+    public func isInLake(_ index: Int) -> Bool {
+        packedOrders[index] & 0x10 != 0
+    }
+
+    /// How the journey ends, if this is the last reach of a network and the ending is known.
+    public func ending(_ index: Int) -> Ending? {
+        Ending(rawValue: (packedOrders[index] >> 5) & 0x03)
     }
 
     public func line(_ index: Int) -> ArraySlice<QuantizedPoint> {
@@ -118,7 +140,8 @@ public struct ReachFile: Sendable {
         }
         self.downstream = downstream
 
-        orders = try reader.bytes(count)
+        packedOrders = try reader.bytes(count)
+        orders = packedOrders.map { $0 & 0x0F }
         regionIndex = regionCount > 1 ? try reader.bytes(count) : []
         guard regionIndex.allSatisfy({ Int($0) < regionCount }) else { throw DecodeError.invalid("region index") }
         lengthsM = try (0..<count).map { _ in Int32(clamping: try reader.varint()) }
