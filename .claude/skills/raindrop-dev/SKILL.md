@@ -51,4 +51,5 @@ Create the environment with `python3 -m venv pipeline/.venv && pipeline/.venv/bi
 - Source geometry is MultiLineString, parts ordered downstream to upstream, and order-2 reaches carry their headwater streams as extra parts. Never concatenate parts blindly; `network.split_parts` handles it.
 - The source `.gpkg` has no index on `LINKNO`: `where LINKNO = ?` scans 1.6 GB each time. Build a `LINKNO -> fid` dict in one pass and query by `fid`.
 - When printing diagnostics about paths or lakes, summarise; a single journey touches hundreds of reaches.
-- Region 703 (Colorado, Great Basin) builds into `pipeline/out-703/`, a separate folder: `build_region.py` overwrites tiles that two regions share (boundary tiles are not merged yet).
+- All regions build into the same folder, `pipeline/out/`, in any order: `build_region.py` merges a boundary tile with what other regions already wrote there and replaces only its own region's reaches. Region 703 is the Colorado and Great Basin.
+- After a change to the container format, delete `pipeline/out/` and rebuild every region (old files fail with "unsupported version"), then re-copy the Swift fixtures in `RaindropCore/Tests/RaindropCoreTests/Fixtures/` from `pipeline/out/` and bump `ReachFile.supportedVersion`.

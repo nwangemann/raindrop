@@ -3,8 +3,10 @@ import Testing
 
 @testable import RaindropCore
 
-/// Serves the real files in `Fixtures/` (one Colorado tile and the Mississippi
-/// region's trunk, built by the pipeline) and records what was asked for.
+/// Serves the real files in `Fixtures/`, built by the pipeline, and records what
+/// was asked for: the tile around Denver, a tile on the Continental Divide that
+/// holds reaches of two regions, and the trunks of both regions (714 is the
+/// Mississippi, 703 the Colorado).
 private actor FixtureSource: ReachFileSource {
     private(set) var requests: [String] = []
     private var cache: [String: ReachFile] = [:]
@@ -83,6 +85,52 @@ private let denver = Coordinate(latitude: 39.7392, longitude: -104.9903)
 
     // One tile and the trunk: nothing else was read.
     #expect(await source.requests == ["tiles/-105/39.bin", "trunk/714.bin"])
+}
+
+@Test func decodesTileSharedByTwoRegions() async throws {
+    let source = FixtureSource()
+    let tile = try #require(try await source.tile(lon: -107, lat: 39))
+    #expect(tile.regions == [714, 703])
+    #expect(tile.count == 618)
+    #expect(tile.branchCount == 290)
+    let regions = (0..<tile.count).map { tile.region(of: $0) }
+    #expect(regions.count { $0 == 714 } == 118)
+    #expect(regions.count { $0 == 703 } == 500)
+    // A one-region file answers with its only region.
+    let denverTile = try #require(try await source.tile(lon: -105, lat: 39))
+    #expect(denverTile.region(of: 0) == 714)
+}
+
+/// East of the divide the water heads for the Mississippi, west of it for the
+/// Colorado. Both journeys leave the fixture tile on small streams, so they
+/// stop at a reach in a tile the fixtures lack; what matters here is which
+/// trunk each one asked for.
+@Test(arguments: [
+    (Coordinate(latitude: 39.22588, longitude: -106.43922), Int64(760_004_201), Int64(760_663_164), 714),
+    (Coordinate(latitude: 39.78311, longitude: -106.71989), Int64(710_454_566), Int64(710_922_797), 703),
+])
+func journeyFromTheDivideAsksOnlyForItsOwnTrunk(
+    start: Coordinate, reach: Int64, firstReachOutsideTile: Int64, region: Int
+) async throws {
+    let source = FixtureSource()
+    let tracer = RiverTracer(source: source)
+    let landing = try await tracer.land(at: start)
+    #expect(landing.reachID == reach)
+    await #expect(throws: TraceError.reachNotFound(firstReachOutsideTile)) {
+        try await tracer.trace(from: landing)
+    }
+    #expect(await source.requests == ["tiles/-107/39.bin", "trunk/\(region).bin"])
+}
+
+@Test func rejectsRegionIndexOutOfRange() throws {
+    // Two regions, one reach (id 5, no downstream, order 2) whose region index is 2.
+    var bytes: [UInt8] = [0x52, 0x44, 0x52, 0x50, 3, 0, 2, 0xCA, 0x02, 0xBF, 0x02]
+    bytes += [0, 0, 0, 0, 0, 0, 0, 0]  // origin
+    bytes += [1, 5, 0, 2]  // count, id, link, order
+    let tail: [UInt8] = [100, 1, 2, 2, 0]  // length, one-point line, no branches
+    #expect(throws: ReachFile.DecodeError.invalid("region index")) { try ReachFile(data: Data(bytes + [2] + tail)) }
+    let file = try ReachFile(data: Data(bytes + [1] + tail))
+    #expect(file.region(of: 0) == 703)
 }
 
 @Test func landingOnAHeadwaterStartsAlongItsBranch() async throws {

@@ -103,19 +103,22 @@ public struct RiverTracer: Sendable {
             let next = file.downstream[position]
             if next == ReachFile.noDownstream { return path }
             guard let end = line.last else { throw TraceError.reachNotFound(next) }
-            (file, position) = try await locate(next, from: file, endingAt: end)
+            (file, position) = try await locate(next, after: position, in: file, endingAt: end)
         }
     }
 
     /// Find the file holding a downstream reach, cheapest source first.
-    private func locate(_ id: Int64, from current: ReachFile, endingAt end: QuantizedPoint) async throws -> (ReachFile, Int) {
+    private func locate(
+        _ id: Int64, after previous: Int, in current: ReachFile, endingAt end: QuantizedPoint
+    ) async throws -> (ReachFile, Int) {
         // 1. The file we are already in, unless the reach is big enough for the trunk.
         let here = current.index(of: id)
         if let here, current.kind == .trunk || Int(current.orders[here]) < Self.trunkMinimumOrder {
             return (current, here)
         }
-        // 2. The trunk. Nearly every journey needs it, so it is tried before another tile.
-        for region in current.regions {
+        // 2. The trunk of the region the last reach is in. Nearly every journey
+        //    needs it, so it is tried before another tile.
+        if let region = current.region(of: previous) {
             let trunk = try await source.trunk(region: region)
             if let position = trunk.index(of: id) { return (trunk, position) }
         }

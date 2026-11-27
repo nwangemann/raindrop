@@ -38,16 +38,19 @@ public struct ReachFile: Sendable {
         case invalid(String)
     }
 
-    public static let supportedVersion: UInt8 = 2
+    public static let supportedVersion: UInt8 = 3
     public static let noDownstream: Int64 = -1
 
     public let kind: Kind
+    /// Source regions with reaches in this file. A tile on a boundary has more than one.
     public let regions: [Int]
     public let ids: [Int64]
     /// Id of the next reach downstream, or `noDownstream`.
     public let downstream: [Int64]
     public let orders: [UInt8]
     public let lengthsM: [Int32]
+    /// Position in `regions` of each reach's region. Empty when the file has one region.
+    private let regionIndex: [UInt8]
 
     /// Headwater streams that flow into the upstream end of a reach. They have no id.
     public let branchParents: [Int]
@@ -69,6 +72,11 @@ public struct ReachFile: Sendable {
             if ids[mid] < id { low = mid + 1 } else { high = mid }
         }
         return low < ids.count && ids[low] == id ? low : nil
+    }
+
+    /// The source region a reach belongs to; its trunk file continues the reach.
+    public func region(of index: Int) -> Int? {
+        regionIndex.isEmpty ? regions.first : regions[Int(regionIndex[index])]
     }
 
     public func line(_ index: Int) -> ArraySlice<QuantizedPoint> {
@@ -111,6 +119,8 @@ public struct ReachFile: Sendable {
         self.downstream = downstream
 
         orders = try reader.bytes(count)
+        regionIndex = regionCount > 1 ? try reader.bytes(count) : []
+        guard regionIndex.allSatisfy({ Int($0) < regionCount }) else { throw DecodeError.invalid("region index") }
         lengthsM = try (0..<count).map { _ in Int32(clamping: try reader.varint()) }
 
         (points, lineStarts) = try Self.readLines(&reader, count: count, originX: originX, originY: originY)

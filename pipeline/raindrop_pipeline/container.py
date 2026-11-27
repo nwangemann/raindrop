@@ -4,7 +4,7 @@ Tiles and trunks share this layout (all integers little-endian; "varint" is
 unsigned LEB128, "svarint" is zigzag then varint):
 
     magic        4 bytes  "RDRP"
-    version      u8       2
+    version      u8       3
     kind         u8       0 = tile, 1 = trunk
     regions      u8 n, then n * u16   source regions with reaches in this file
     origin       i32 lon, i32 lat     in units of 1e-5 degrees
@@ -12,6 +12,8 @@ unsigned LEB128, "svarint" is zigzag then varint):
     ids          count * varint       ascending; first absolute, then differences
     downstream   count * varint       0 = none, else zigzag(downstream id - id) + 1
     orders       count * u8           Strahler order
+    region index count * u8           position in `regions` of each reach's region;
+                                      present only when the file has more than one region
     lengths      count * varint       metres
     geometry     count lines, each:   varint n, then n * (svarint dlon, svarint dlat)
                                       first point relative to origin, rest to the previous point
@@ -20,6 +22,9 @@ unsigned LEB128, "svarint" is zigzag then varint):
 Reaches are sorted by id so a reader can binary-search them. Every line runs
 upstream to downstream. A branch is a headwater stream that flows into the
 upstream end of the reach at the given position; it has no id of its own.
+
+A tile on the boundary between two source regions holds reaches of both. The
+region index tells a reader which region's trunk continues a reach.
 """
 
 from __future__ import annotations
@@ -32,7 +37,7 @@ import numpy as np
 from . import encode
 
 MAGIC = b"RDRP"
-VERSION = 2
+VERSION = 3
 KIND_TILE = 0
 KIND_TRUNK = 1
 QUANTUM = 1e-5  # degrees per coordinate unit
@@ -50,11 +55,63 @@ class Reaches:
     lengths_m: np.ndarray  # int64
     lines: list[np.ndarray]  # each (n, 2) int64 in coordinate units, absolute
     branches: list[tuple[int, np.ndarray]] = field(default_factory=list)  # (reach position, line)
+    region_index: np.ndarray | None = None  # per reach, position in `regions`; None = all the first
+
+    def __post_init__(self):
+        if self.region_index is None:
+            self.region_index = np.zeros(len(self.ids), dtype=np.uint8)
+
+    def region_of(self, position: int) -> int:
+        """The source region a reach belongs to."""
+        return self.regions[int(self.region_index[position])]
 
     def index_of(self, reach_id: int) -> int:
         """Position of a reach id, or -1."""
         pos = int(np.searchsorted(self.ids, reach_id))
         return pos if pos < len(self.ids) and self.ids[pos] == reach_id else -1
+
+
+def select(reaches: Reaches, keep: np.ndarray) -> Reaches:
+    """The reaches where `keep` is true, with their branches. Regions left unused are dropped."""
+    positions = np.flatnonzero(keep)
+    new_position = np.full(len(reaches.ids), -1, dtype=np.int64)
+    new_position[positions] = np.arange(len(positions))
+    used = sorted(set(reaches.region_index[positions].tolist()))
+    renumber = np.zeros(len(reaches.regions) + 1, dtype=np.uint8)
+    renumber[used] = np.arange(len(used))
+    return Reaches(
+        kind=reaches.kind,
+        regions=[reaches.regions[i] for i in used],
+        origin=reaches.origin,
+        ids=reaches.ids[positions],
+        downstream=reaches.downstream[positions],
+        orders=reaches.orders[positions],
+        lengths_m=reaches.lengths_m[positions],
+        lines=[reaches.lines[i] for i in positions.tolist()],
+        branches=[(int(new_position[p]), line) for p, line in reaches.branches if keep[p]],
+        region_index=renumber[reaches.region_index[positions]],
+    )
+
+
+def merge(first: Reaches, second: Reaches) -> Reaches:
+    """Both files' reaches in one file. They must share kind and origin and have no id in common."""
+    if first.kind != second.kind or tuple(first.origin) != tuple(second.origin):
+        raise ValueError("files differ in kind or origin")
+    regions = list(first.regions) + [r for r in second.regions if r not in first.regions]
+    second_index = np.array([regions.index(r) for r in second.regions], dtype=np.uint8)[second.region_index]
+    shift = len(first.ids)
+    return Reaches(
+        kind=first.kind,
+        regions=regions,
+        origin=first.origin,
+        ids=np.concatenate([first.ids, second.ids]),
+        downstream=np.concatenate([first.downstream, second.downstream]),
+        orders=np.concatenate([first.orders, second.orders]),
+        lengths_m=np.concatenate([first.lengths_m, second.lengths_m]),
+        lines=list(first.lines) + list(second.lines),
+        branches=list(first.branches) + [(p + shift, line) for p, line in second.branches],
+        region_index=np.concatenate([first.region_index.astype(np.uint8), second_index]),
+    )
 
 
 def write(reaches: Reaches) -> bytes:
@@ -76,6 +133,11 @@ def write(reaches: Reaches) -> bytes:
     out += encode.varints(np.diff(ids, prepend=0).astype(np.uint64))
     out += encode.varints(links)
     out += reaches.orders[order].astype(np.uint8).tobytes()
+    if len(reaches.regions) > 1:
+        region_index = reaches.region_index[order].astype(np.uint8)
+        if len(region_index) and int(region_index.max()) >= len(reaches.regions):
+            raise ValueError("region index out of range")
+        out += region_index.tobytes()
     out += encode.varints(reaches.lengths_m[order].astype(np.uint64))
     for position in order.tolist():
         out += encode.encode_line(reaches.lines[position] - origin)
@@ -108,6 +170,12 @@ def read(data: bytes) -> Reaches:
     downstream = np.where(links == 0, NO_DOWNSTREAM, ids + encode.unzigzag(np.maximum(links - 1, 0)))
     orders = np.frombuffer(data, dtype=np.uint8, count=count, offset=pos)
     pos += count
+    region_index = None
+    if region_count > 1:
+        region_index = np.frombuffer(data, dtype=np.uint8, count=count, offset=pos)
+        if count and int(region_index.max()) >= region_count:
+            raise ValueError("region index out of range")
+        pos += count
     lengths, pos = encode.read_varints(data, count, pos)
     base = np.array(origin, dtype=np.int64)
     lines = []
@@ -122,4 +190,4 @@ def read(data: bytes) -> Reaches:
         branches.append((int(parent), line + base))
     if pos != len(data):
         raise ValueError("trailing bytes")
-    return Reaches(kind, regions, origin, ids, downstream, orders, lengths.astype(np.int64), lines, branches)
+    return Reaches(kind, regions, origin, ids, downstream, orders, lengths.astype(np.int64), lines, branches, region_index)

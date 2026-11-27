@@ -119,3 +119,68 @@ def test_cells_touched_includes_clipped_corner():
     line = np.array([[-10050000, 4050000], [-9950000, 4170000]])
     assert tiles.cells_touched(line) == {(-101, 40), (-101, 41), (-100, 41)}
     assert tiles.cells_touched(np.array([[-10050000, 4050000], [-10040000, 4060000]])) == {(-101, 40)}
+
+
+def neighbour_network() -> Network:
+    """A second region sharing tile (-101, 40): reaches 20 and 21 flow west out of it.
+
+    Reach 21 is order 6, so it is in this region's trunk.
+    """
+    lines = {20: [(-100.6, 40.2), (-100.9, 40.2)], 21: [(-100.9, 40.2), (-101.4, 40.2)]}
+    coords = [point for reach in (20, 21) for point in lines[reach]]
+    return Network(
+        linkno=np.array([20, 21]),
+        downstream=np.array([1, NO_LINK]),
+        downstream_linkno=np.array([21, -1]),
+        order=np.array([5, 6], dtype=np.int16),
+        length_m=np.array([25000, 42000], dtype=np.float32),
+        area_km2=np.zeros(2, dtype=np.float32),
+        offsets=np.array([0, 2, 4]),
+        coords=np.round(np.array(coords) * COORD_SCALE).astype(np.int32),
+        branch_parent=np.array([], dtype=np.int64),
+        branch_offsets=np.array([0]),
+        branch_coords=np.empty((0, 2), dtype=np.int32),
+    )
+
+
+def read_tile(root, tile):
+    from raindrop_pipeline import container
+
+    with open(tiles.tile_path(root, tile), "rb") as handle:
+        return container.read(handle.read())
+
+
+def test_boundary_tile_holds_both_regions(root):
+    stats = tiles.write_region(neighbour_network(), 703, root)
+    assert stats["tiles"] == 2 and stats["tiles_shared_with_other_regions"] == 1
+    shared = read_tile(root, (-101, 40))
+    assert shared.ids.tolist() == [10, 11, 20, 21]
+    assert [shared.region_of(p) for p in range(4)] == [714, 714, 703, 703]
+    assert read_tile(root, (-102, 40)).regions == [703]
+    assert read_tile(root, (-100, 40)).regions == [714]
+
+
+def test_building_regions_in_either_order_or_twice_gives_the_same_tiles(root, tmp_path):
+    tiles.write_region(neighbour_network(), 703, root)
+    first = read_tile(root, (-101, 40))
+    # Again, the other way round, and each region a second time.
+    other = str(tmp_path / "other")
+    for _ in range(2):
+        tiles.write_region(neighbour_network(), 703, other)
+        tiles.write_region(network(), 714, other)
+    second = read_tile(other, (-101, 40))
+    assert second.ids.tolist() == first.ids.tolist()
+    assert [second.region_of(p) for p in range(4)] == [first.region_of(p) for p in range(4)]
+    assert second.downstream.tolist() == first.downstream.tolist()
+
+
+def test_trace_from_boundary_tile_reads_only_its_own_regions_trunk(root):
+    tiles.write_region(neighbour_network(), 703, root)
+    west = tiles.TileTracer(root)
+    reach, _, tile, _ = west.snap(-100.7, 40.21)
+    assert [step[0] for step in west.trace(reach, tile)] == [20, 21]
+    assert west.fetched == ["tiles/-101/40.bin", "trunk/703.bin"]
+    east = tiles.TileTracer(root)
+    reach, _, tile, _ = east.snap(-100.5, 40.5)
+    assert [step[0] for step in east.trace(reach, tile)] == [10, 11, 12, 13]
+    assert east.fetched == ["tiles/-101/40.bin", "trunk/714.bin"]

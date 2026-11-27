@@ -80,3 +80,81 @@ def test_branches_follow_their_reach_through_sorting():
     assert back.ids[parent] == 760000100
     assert line.tolist() == [[-10499900, 3974500], [-10499030, 3973920]]
     assert line[-1].tolist() == back.lines[parent][0].tolist()
+
+
+def other_region() -> Reaches:
+    """Two reaches of region 703 in the same tile as `sample`, one with a branch."""
+    return Reaches(
+        kind=KIND_TILE,
+        regions=[703],
+        origin=(-10500000, 3900000),
+        ids=np.array([730000050, 760000150]),
+        downstream=np.array([NO_DOWNSTREAM, 730000050]),
+        orders=np.array([3, 2], dtype=np.uint8),
+        lengths_m=np.array([900, 700]),
+        lines=[
+            np.array([[-10410000, 3910000], [-10420000, 3905000]]),
+            np.array([[-10400000, 3915000], [-10410000, 3910000]]),
+        ],
+        branches=[(1, np.array([[-10399000, 3916000], [-10400000, 3915000]]))],
+    )
+
+
+def test_merged_file_records_each_reach_region():
+    first = sample()
+    first.branches = [(1, np.array([[-10499900, 3974500], [-10499030, 3973920]]))]
+    back = container.read(container.write(container.merge(first, other_region())))
+    assert back.regions == [714, 703]
+    assert back.ids.tolist() == [730000050, 760000100, 760000150, 760000200, 760000300]
+    assert [back.region_of(p) for p in range(5)] == [703, 714, 703, 714, 714]
+    assert back.downstream.tolist() == [NO_DOWNSTREAM, 760000200, 730000050, 760000300, NO_DOWNSTREAM]
+    # Each branch still ends where its own reach begins.
+    assert sorted(int(back.ids[p]) for p, _ in back.branches) == [760000100, 760000150]
+    for parent, line in back.branches:
+        assert line[-1].tolist() == back.lines[parent][0].tolist()
+
+
+def test_single_region_file_has_no_region_index():
+    one = container.write(sample())
+    declared = sample()
+    declared.regions = [714, 703]
+    two = container.write(declared)
+    # A second region costs its header entry (2 bytes) and one index byte per reach.
+    assert len(two) == len(one) + 2 + 3
+    assert container.read(one).region_index.tolist() == [0, 0, 0]
+    assert container.read(two).region_index.tolist() == [0, 0, 0]
+
+
+def test_select_drops_a_region_and_its_branches():
+    merged = container.read(container.write(container.merge(sample(), other_region())))
+    keep = np.array(merged.regions)[merged.region_index] != 703
+    left = container.select(merged, keep)
+    assert left.regions == [714] and left.ids.tolist() == [760000100, 760000200, 760000300]
+    assert left.branches == [] and left.region_index.tolist() == [0, 0, 0]
+    assert container.write(left) == container.write(sample())
+    only = container.select(merged, ~keep)
+    assert only.regions == [703] and len(only.branches) == 1
+    assert container.write(only) == container.write(other_region())
+
+
+def test_merge_rejects_mismatched_files_and_shared_ids():
+    moved = other_region()
+    moved.origin = (0, 0)
+    with pytest.raises(ValueError):
+        container.merge(sample(), moved)
+    with pytest.raises(ValueError):
+        container.merge(sample(), sample(KIND_TRUNK))
+    with pytest.raises(ValueError):
+        container.write(container.merge(sample(), sample()))
+
+
+def test_rejects_region_index_out_of_range():
+    data = bytearray(container.write(container.merge(sample(), other_region())))
+    # Header: magic 4, version, kind, region count, 2 regions (4), origin (8), count (1),
+    # then ids and links; the region index follows the 5 order bytes.
+    back = container.read(bytes(data))
+    orders = bytes(back.orders.tolist())
+    at = bytes(data).index(orders, 20) + len(orders)
+    data[at] = 2
+    with pytest.raises(ValueError):
+        container.read(bytes(data))

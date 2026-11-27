@@ -28,7 +28,7 @@ Measured on region 714 (the Mississippi basin): 223,906 reaches, stream orders 2
 
 Two properties of the geometry that the pipeline has to handle: each reach is a multi-part line whose parts run downstream to upstream, and a lowest-order reach includes its headwater streams as extra parts (102,032 of them in this region). After separating main channels from headwaters, every reach ends exactly where the next begins, and geometry lengths match the length attribute to within 0.2 percent.
 
-A second region, 703 (the Colorado River and the Great Basin), has 74,226 reaches and builds into 145 tiles (4.9 MB, median 40 KB) and a 141 KB trunk. It confirms the same properties, and that inland endings work: journeys from Salt Lake City, Provo and Logan end in the Great Salt Lake, Palm Springs ends in the Salton Sea, and Furnace Creek ends in Death Valley's Badwater Basin. Journeys on the Colorado reach the head of the Gulf of California.
+A second region, 703 (the Colorado River and the Great Basin), has 74,226 reaches and builds into 145 tiles (median 40 KB) and a 141 KB trunk. Thirteen of those tiles lie on the Continental Divide and are shared with region 714; each holds both regions' reaches, and a journey from either side of the divide reads only its own region's trunk. The two regions together are 556 tiles, 22.1 MB. It confirms the same properties, and that inland endings work: journeys from Salt Lake City, Provo and Logan end in the Great Salt Lake, Palm Springs ends in the Salton Sea, and Furnace Creek ends in Death Valley's Badwater Basin. Journeys on the Colorado reach the head of the Gulf of California.
 
 In both regions no reach flows into another region. Whether that holds for every region is not yet checked.
 

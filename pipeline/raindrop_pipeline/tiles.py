@@ -99,6 +99,10 @@ def write_region(net: Network, region: int, root: str) -> dict:
     A reach, with its branches, goes into every tile that any of them touches.
     So the reaches near a point are all in that point's own tile, and the next
     reach downstream is always in the tile where the current one ends.
+
+    A tile that already exists under `root` keeps the reaches other regions
+    put there; this region's reaches in it are replaced. So regions can be
+    built into one folder in any order, and rebuilt.
     """
     lines = simplified_lines(net)
     branch_lines = simplified_branches(net)
@@ -111,10 +115,19 @@ def write_region(net: Network, region: int, root: str) -> dict:
             members.setdefault(cell, []).append(index)
 
     sizes = []
+    shared = 0
     for tile, indexes in members.items():
         origin = (tile[0] * UNITS_PER_DEGREE, tile[1] * UNITS_PER_DEGREE)
-        data = container.write(_subset(net, lines, branch_lines, np.array(indexes), KIND_TILE, region, origin))
+        reaches = _subset(net, lines, branch_lines, np.array(indexes), KIND_TILE, region, origin)
         path = tile_path(root, tile)
+        if os.path.exists(path):
+            with open(path, "rb") as handle:
+                existing = container.read(handle.read())
+            others = np.array(existing.regions)[existing.region_index] != region
+            if others.any():
+                reaches = container.merge(container.select(existing, others), reaches)
+                shared += 1
+        data = container.write(reaches)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "wb") as handle:
             handle.write(data)
@@ -129,6 +142,7 @@ def write_region(net: Network, region: int, root: str) -> dict:
         handle.write(trunk)
     return {
         "tiles": len(sizes),
+        "tiles_shared_with_other_regions": shared,
         "tile_bytes_total": int(sum(sizes)),
         "tile_bytes_median": int(np.median(sizes)),
         "tile_bytes_max": int(max(sizes)),
@@ -234,9 +248,9 @@ class TileTracer:
             nxt = int(source.downstream[position])
             if nxt == NO_DOWNSTREAM:
                 return path
-            source, position = self._locate(nxt, source, line[-1])
+            source, position = self._locate(nxt, source, position, line[-1])
 
-    def _locate(self, reach_id: int, current: Reaches, end_point: np.ndarray) -> tuple[Reaches, int]:
+    def _locate(self, reach_id: int, current: Reaches, from_position: int, end_point: np.ndarray) -> tuple[Reaches, int]:
         """Find the file holding a downstream reach, cheapest source first."""
         # 1. The file we are already in.
         position = current.index_of(reach_id)
@@ -244,11 +258,12 @@ class TileTracer:
             if current.kind == KIND_TRUNK or current.orders[position] < TRUNK_MIN_ORDER:
                 return current, position
             # Big enough to be in the trunk: continue there, so no more tiles are needed.
-        # 2. The trunk. Nearly every journey needs it, so it is tried before another tile.
-        for region in current.regions:
-            trunk_position = self._trunk(region).index_of(reach_id)
-            if trunk_position >= 0:
-                return self._trunk(region), trunk_position
+        # 2. The trunk of the region we are in. Nearly every journey needs it, so it is
+        #    tried before another tile. No reach in the regions built so far flows into another region.
+        region = current.region_of(from_position)
+        trunk_position = self._trunk(region).index_of(reach_id)
+        if trunk_position >= 0:
+            return self._trunk(region), trunk_position
         if position >= 0:
             return current, position
         # 3. The tile where the previous reach ended (the next one starts there),

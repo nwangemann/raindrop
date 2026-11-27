@@ -1,7 +1,7 @@
 """Golden journeys through GEOGLOWS region 703: the Colorado River and the Great Basin.
 
 These need the downloaded source file (and, for the tile tests, a build in
-`out-703/`) and are skipped without them.
+`out/`) and are skipped without them.
 """
 
 import os
@@ -12,12 +12,12 @@ from raindrop_pipeline.network import load_cached
 
 HERE = os.path.dirname(__file__)
 SOURCE = os.path.join(HERE, "..", "data", "geoglows", "streams_703.gpkg")
-OUT = os.path.join(HERE, "..", "out-703")
+OUT = os.path.join(HERE, "..", "out")
 
 pytestmark = pytest.mark.skipif(not os.path.exists(SOURCE), reason="streams_703.gpkg not downloaded")
 needs_tiles = pytest.mark.skipif(
     not os.path.exists(os.path.join(OUT, "trunk", "703.bin")),
-    reason="tiles not built (python build_region.py data/geoglows/streams_703.gpkg 703 out-703)",
+    reason="tiles not built (python build_region.py data/geoglows/streams_703.gpkg 703 out)",
 )
 
 GREAT_SALT_LAKE = (-112.83, 41.41)
@@ -95,3 +95,31 @@ def test_tile_journey_matches_source_network(net, name, start, end, waypoints, l
     for (_, _, _, a), (_, _, _, b) in zip(path, path[1:]):
         assert (a[-1] == b[0]).all()
     assert len([f for f in tracer.fetched if f.startswith("tiles")]) <= 4, tracer.fetched
+
+
+@needs_tiles
+@pytest.mark.skipif(
+    not os.path.exists(os.path.join(OUT, "trunk", "714.bin")), reason="region 714 not built into the same folder"
+)
+def test_continental_divide_tile_sends_each_side_to_its_own_ocean(net):
+    """Tile (-107, 39) straddles the divide: Mississippi reaches to the east, Colorado to the west."""
+    from raindrop_pipeline import container
+    from raindrop_pipeline.tiles import TileTracer, tile_path
+
+    with open(tile_path(OUT, (-107, 39)), "rb") as handle:
+        tile = container.read(handle.read())
+    assert sorted(tile.regions) == [703, 714]
+    ends = {703: COLORADO_MOUTH, 714: (-89.25, 29.09)}  # 714: mouth of the Mississippi
+    for region in (703, 714):
+        positions = [p for p in range(len(tile.ids)) if tile.region_of(p) == region]
+        assert len(positions) > 20
+        # A spread of starting reaches, small streams included.
+        for position in positions[:: max(1, len(positions) // 8)]:
+            tracer = TileTracer(OUT)
+            path = tracer.trace(int(tile.ids[position]), tile)
+            assert near(path[-1][3][-1] * 1e-5, ends[region]), (region, int(tile.ids[position]))
+            trunks = {f for f in tracer.fetched if f.startswith("trunk")}
+            assert trunks == {f"trunk/{region}.bin"}
+            if region == 703:
+                source_index = int((net.linkno == path[0][0]).nonzero()[0][0])
+                assert [step[0] for step in path] == [int(net.linkno[i]) for i in net.trace(source_index)]
