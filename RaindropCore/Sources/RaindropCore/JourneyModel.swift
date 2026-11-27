@@ -51,11 +51,14 @@ public struct TracedJourney: Sendable {
     /// The headwater stream the drop landed on, upstream to downstream, when it is not a reach's main channel.
     public let branch: [QuantizedPoint]?
     public let path: [TracedReach]
+    /// The whole path as one line for the map.
+    public let line: JourneyLine
 
     public init(journey: Journey, branch: [QuantizedPoint]?, path: [TracedReach]) {
         self.journey = journey
         self.branch = branch
         self.path = path
+        line = JourneyLine(branch: branch, path: path)
     }
 }
 
@@ -136,6 +139,15 @@ public final class JourneyModel {
 }
 
 extension Terminus {
+    /// A short label for the end of the journey on the map: "Gulf of Mexico".
+    public var label: String {
+        switch self {
+        case .ocean(let name): name ?? "The sea"
+        case .inlandBasin(let name): name ?? "Dry basin"
+        case .unknown: "End of the mapped water"
+        }
+    }
+
     /// One line on how the journey ends: "Ends in the Gulf of Mexico".
     public var summary: String {
         switch self {

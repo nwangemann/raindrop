@@ -2,7 +2,7 @@
 
 Tap any point on Earth and follow a raindrop from where it lands to where it ends: the streams, tributaries, rivers and lakes it passes through on the way to the ocean.
 
-An educational iOS app for curious adults. Status: **early**. Tap the globe and the app fetches the river data for that spot, follows the water and says where it ends. Data exists for two regions so far (the Mississippi basin, and the Colorado River with the Great Basin) and is served from your own machine; the path is not drawn on the map yet.
+An educational iOS app for curious adults. Status: **early**. Tap the globe and the app fetches the river data for that spot, follows the water, draws the path and says where it ends. Data exists for two regions so far (the Mississippi basin, and the Colorado River with the Great Basin) and is served from your own machine. The path is drawn on the map; stepping through its stages is not built yet.
 
 ## How it works (planned)
 

@@ -155,6 +155,9 @@ private func waitUntilLoaded(_ model: JourneyModel) async throws {
     #expect(Terminus.inlandBasin(name: "Salton Sea").summary == "Ends in the Salton Sea, which has no outlet")
     #expect(Terminus.inlandBasin(name: nil).summary == "Ends in a dry basin with no outlet")
     #expect(Terminus.unknown.summary == "The end of this journey isn't mapped")
+    #expect(Terminus.ocean(name: "Gulf of Mexico").label == "Gulf of Mexico")
+    #expect(Terminus.ocean(name: nil).label == "The sea")
+    #expect(Terminus.inlandBasin(name: nil).label == "Dry basin")
 }
 
 @Test func stagesReadWellInsideASentence() {
