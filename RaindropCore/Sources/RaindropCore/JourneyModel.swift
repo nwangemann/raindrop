@@ -5,6 +5,8 @@ import Observation
 public enum SeaAnswer: Equatable, Sendable {
     /// Open sea, with its name when known ("North Atlantic Ocean").
     case sea(name: String?)
+    /// A lake or other inland water, with its name.
+    case lake(name: String)
     case land
     /// The lookup could not say.
     case unknown
@@ -27,6 +29,8 @@ public enum JourneyFailure: Error, Equatable, Sendable {
     case atSea(name: String?)
     /// The point is on land, but its rivers are not in the data yet.
     case unmapped
+    /// The point is in a lake that is not in the data yet.
+    case unmappedLake(name: String)
     /// The data arrived but could not be read or followed.
     case badData
 
@@ -47,7 +51,7 @@ public enum JourneyFailure: Error, Equatable, Sendable {
         case .server: "The river data isn't available"
         case .noRivers: "No rivers here"
         case .atSea: "Already at sea"
-        case .unmapped: "No rivers mapped here yet"
+        case .unmapped, .unmappedLake: "No rivers mapped here yet"
         case .badData: "This journey can't be followed"
         }
     }
@@ -60,6 +64,8 @@ public enum JourneyFailure: Error, Equatable, Sendable {
         case .atSea(let name):
             "This drop landed in \(name.map(Self.withArticle) ?? "the sea"), where every journey ends. Try a point on land."
         case .unmapped: "This is land, but its rivers aren't in the map data yet. Try another point."
+        case .unmappedLake(let name):
+            "This drop landed in \(name), which isn't in the map data yet. Try another point."
         case .badData: "The river data for this spot couldn't be read. Try again, or try another point."
         }
     }
@@ -68,7 +74,7 @@ public enum JourneyFailure: Error, Equatable, Sendable {
     public var canRetry: Bool {
         switch self {
         case .offline, .server, .badData: true
-        case .noRivers, .atSea, .unmapped: false
+        case .noRivers, .atSea, .unmapped, .unmappedLake: false
         }
     }
 
@@ -282,6 +288,7 @@ public final class JourneyModel {
             if failure == .noRivers, let seas {
                 switch await seas.sea(at: origin) {
                 case .sea(let name): failure = .atSea(name: name)
+                case .lake(let name): failure = .unmappedLake(name: name)
                 case .land: failure = .unmapped
                 case .unknown: break
                 }

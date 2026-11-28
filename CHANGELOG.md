@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-Nothing yet.
+- A stage's length no longer counts the part of the first stream above the drop.
+- A drop in a lake that is not in the data names the lake.
+- A touch during the fall no longer leaves the camera waiting and then splashing in the wrong place; it goes straight to the first stage.
 
 ## 0.1.0 — 2026-11-27
 

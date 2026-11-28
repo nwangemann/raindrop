@@ -25,8 +25,11 @@ extension Journey {
     /// ("a tributary of the Colorado River").
     public init(origin: Coordinate, landing: Landing, path: [TracedReach]) {
         var legs: [Leg] = []
+        // The drop joins its first stream part-way along; what lies upstream of that point is not
+        // part of the journey, so it is not counted in the first stage's length (nor drawn).
         if let branch = landing.branch {
-            legs.append(Leg(branchLengthM: Self.lengthM(of: branch)))
+            let whole = Self.lengthM(of: branch)
+            legs.append(Leg(branchLengthM: whole * (1 - Self.shareUpstream(of: branch, from: origin))))
         }
         for (index, reach) in path.enumerated() {
             if let last = legs.last, last.name == reach.name, last.isInLake == reach.isInLake {
@@ -34,6 +37,10 @@ extension Journey {
             } else {
                 legs.append(Leg(reach, at: index))
             }
+        }
+
+        if landing.branch == nil, let first = path.first, !legs.isEmpty {
+            legs[0].lengthM -= Double(first.lengthM) * Self.shareUpstream(of: first.points, from: origin)
         }
 
         Self.continueRivers(&legs)
@@ -183,10 +190,21 @@ extension Journey {
     }
 
     /// Length of a line in metres, treating degrees as flat near it.
+    /// The share of a line's length, 0 to 1, that lies upstream of the point on it nearest to `origin`.
+    static func shareUpstream(of line: [QuantizedPoint], from origin: Coordinate) -> Double {
+        let whole = lengthM(of: line.map(\.coordinate))
+        guard whole > 0 else { return 0 }
+        let rest = lengthM(of: JourneyLine.cut(line.map(\.coordinate), nearest: origin))
+        return min(max(1 - rest / whole, 0), 1)
+    }
+
     static func lengthM(of line: [QuantizedPoint]) -> Double {
+        lengthM(of: line.map(\.coordinate))
+    }
+
+    static func lengthM(of line: [Coordinate]) -> Double {
         var total = 0.0
-        for (a, b) in zip(line, line.dropFirst()) {
-            let (start, end) = (a.coordinate, b.coordinate)
+        for (start, end) in zip(line, line.dropFirst()) {
             let dx = (end.longitude - start.longitude) * cos(start.latitude * .pi / 180)
             let dy = end.latitude - start.latitude
             total += (dx * dx + dy * dy).squareRoot() * RiverTracer.kmPerDegree * 1000

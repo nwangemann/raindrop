@@ -143,7 +143,7 @@ private func waitUntilLoaded(_ model: JourneyModel) async throws {
     #expect(JourneyFailure(TraceError.reachNotFound(1)) == .badData)
     #expect(JourneyFailure(MissingReachFile(path: "trunk/1.bin")) == .badData)
     #expect(JourneyFailure(ReachFile.DecodeError.truncated) == .badData)
-    for failure in [JourneyFailure.offline, .server, .noRivers, .badData, .atSea(name: nil), .atSea(name: "Arabian Sea"), .unmapped] {
+    for failure in [JourneyFailure.offline, .server, .noRivers, .badData, .atSea(name: nil), .atSea(name: "Arabian Sea"), .unmapped, .unmappedLake(name: "Lake Huron")] {
         #expect(!failure.title.isEmpty)
         #expect(!failure.message.isEmpty)
     }
@@ -406,4 +406,13 @@ private func failure(atSeaPointWith answer: SeaAnswer?) async -> JourneyFailure?
     print("PERF Denver journey: first load \(cold) s, files in memory \(warm) s")
     // The budget is 100 ms on a phone; the test machine is faster, so this only catches a collapse.
     #expect(warm < 0.5)
+}
+
+@MainActor
+@Test func aDropInALakeWithoutDataNamesTheLake() async {
+    let failure = await failure(atSeaPointWith: .lake(name: "Lake Huron"))
+    #expect(failure == .unmappedLake(name: "Lake Huron"))
+    #expect(failure?.title == "No rivers mapped here yet")
+    #expect(failure?.message.contains("landed in Lake Huron") == true)
+    #expect(failure?.canRetry == false)
 }

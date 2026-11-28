@@ -35,6 +35,8 @@ struct GlobeView: View {
     @State private var falling = false
     @State private var splash: Coordinate?
     @State private var fallTask: Task<Void, Never>?
+    /// When the dive in progress is due to land; nil when there is none.
+    @State private var fallLands: ContinuousClock.Instant?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Called when the map has drawn its first annotation; the splash waits for this.
@@ -117,6 +119,7 @@ struct GlobeView: View {
                 let km = min(span.latitudeDelta, span.longitudeDelta) * 111
                 visibleKm = km.isFinite && km > 0 ? km : GlobeView.wholeGlobeKm
                 cameraDistance = context.camera.distance
+                fallInterrupted()
                 cameraCentre = Coordinate(context.camera.centerCoordinate)
             }
             .mapCameraKeyframeAnimator(trigger: fallCount) { camera in
@@ -164,6 +167,7 @@ struct GlobeView: View {
             Button("About Raindrop", systemImage: "info") { showingAbout = true }
                 .buttonStyle(GlassIconButtonStyle())
                 .glass(in: Circle())
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .mapChrome()
                 .padding(.trailing, 12)
                 .padding(.top, 4)
@@ -286,10 +290,12 @@ struct GlobeView: View {
         let plan = Fall(fromDistance: cameraDistance)
         falling = true
         fallTarget = drop
+        fallLands = .now + .seconds(plan.duration)
         fallCount += 1
         fallTask = Task {
             try? await Task.sleep(for: .seconds(plan.duration))
             guard !Task.isCancelled else { return }
+            fallLands = nil
             splash = drop
             try? await Task.sleep(for: .seconds(LandingRipple.duration))
             guard !Task.isCancelled else { return }
@@ -302,8 +308,18 @@ struct GlobeView: View {
     private func endFall() {
         fallTask?.cancel()
         fallTask = nil
+        fallLands = nil
         falling = false
         splash = nil
+    }
+
+    /// The camera has come to rest. If that is well before the dive was due to land, a touch has
+    /// stopped it: drop the rest of the fall and its splash, and go to the stage at once, so the
+    /// app does not sit still and then splash somewhere the drop is not.
+    private func fallInterrupted() {
+        guard falling, let fallLands, ContinuousClock.now < fallLands - .milliseconds(400) else { return }
+        endFall()
+        showStage()
     }
 
     /// Fly the camera to the stage the journey is at, with some room around it.

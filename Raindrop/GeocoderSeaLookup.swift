@@ -26,8 +26,9 @@ struct GeocoderSeaLookup: SeaLookup {
         let location = CLLocation(latitude: point.latitude, longitude: point.longitude)
         guard let place = try? await CLGeocoder().reverseGeocodeLocation(location).first else { return .unknown }
         if let ocean = place.ocean { return .sea(name: ocean) }
-        // A place with a country, or a lake or river of its own, is not the open sea.
-        if place.isoCountryCode != nil || place.inlandWater != nil { return .land }
+        if let water = place.inlandWater { return .lake(name: water) }
+        // A place with a country is not the open sea.
+        if place.isoCountryCode != nil { return .land }
         return .unknown
     }
 }

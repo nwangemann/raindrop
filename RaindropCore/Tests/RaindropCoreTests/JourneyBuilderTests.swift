@@ -18,7 +18,9 @@ private func journey(from start: Coordinate) async throws -> (Journey, [TracedRe
         ])
     #expect(journey.stages.map(\.kind) == [.overland, .stream, .river, .river, .river, .river])
     #expect(journey.stages.map(\.id) == Array(0..<6))
-    #expect(journey.stages.map { Int($0.lengthKm.rounded()) } == [1, 10, 625, 510, 994, 2013])
+    // Cherry Creek is 10.3 km long in the data; the drop joins it 2.5 km above its mouth.
+    #expect(journey.stages.map { Int($0.lengthKm.rounded()) } == [1, 2, 625, 510, 994, 2013])
+    #expect(path[0].lengthM == 10346)
     // The stages cover the path in order, with nothing left out.
     #expect(journey.stages[0].reaches.isEmpty)
     #expect(journey.stages[1].reaches == 0..<1)
@@ -46,7 +48,10 @@ private func journey(from start: Coordinate) async throws -> (Journey, [TracedRe
     #expect(Int(journey.stages[11].lengthKm.rounded()) == 478)
     #expect(journey.terminus == .ocean(name: "Gulf of California"))
     #expect(journey.stages.last?.reaches.upperBound == path.count)
-    #expect(abs(journey.totalLengthKm - Double(path.reduce(0) { $0 + $1.lengthM }) / 1000) < 1)
+    // The whole is the traced path less the part of the first reach above the drop, plus the hop to it.
+    let traced = Double(path.reduce(0) { $0 + $1.lengthM }) / 1000
+    #expect(journey.totalLengthKm < traced)
+    #expect(traced - journey.totalLengthKm < Double(path[0].lengthM) / 1000)
 }
 
 private func reach(_ name: String?, order: Int = 3, km: Double = 10, lake: Bool = false, reservoir: Bool = false) -> TracedReach {
@@ -194,4 +199,13 @@ private let origin = Coordinate(latitude: 40, longitude: -111)
     #expect(Stage.withArticle("Salton Sea") == "the Salton Sea")
     #expect(Stage.withArticle("Cherry Creek") == "Cherry Creek")
     #expect(Stage.withArticle("Lake Powell") == "Lake Powell")
+}
+
+@Test func theShareOfALineAboveTheDropIsMeasuredAlongIt() {
+    // A straight line running south, 0.03 degrees long.
+    let line = [4_003_000, 4_002_000, 4_001_000, 4_000_000].map { QuantizedPoint(x: -10_500_000, y: Int32($0)) }
+    #expect(abs(Journey.shareUpstream(of: line, from: Coordinate(latitude: 40.0225, longitude: -104.99)) - 0.25) < 0.01)
+    #expect(Journey.shareUpstream(of: line, from: Coordinate(latitude: 41, longitude: -105)) == 0)
+    #expect(abs(Journey.shareUpstream(of: line, from: Coordinate(latitude: 39, longitude: -105)) - 1) < 1e-9)
+    #expect(Journey.shareUpstream(of: [], from: Coordinate(latitude: 0, longitude: 0)) == 0)
 }

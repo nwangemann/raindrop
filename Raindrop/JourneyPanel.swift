@@ -63,6 +63,8 @@ struct JourneyPanel: View {
             card {
                 if case .atSea = failure {
                     IconBadge(symbol: "water.waves", colour: Theme.sea)
+                } else if case .unmappedLake = failure {
+                    IconBadge(symbol: WaterBodyKind.lake.symbol)
                 } else {
                     IconBadge(symbol: "exclamationmark.triangle.fill", colour: Theme.warning)
                 }
