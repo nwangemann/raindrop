@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.1.0 — 2026-11-27
+
+The first complete version of the app, for two river regions and the iOS Simulator. Not hosted, and not yet run on a device.
+
 - Project scaffold: SwiftUI app with splash screen and MapKit globe, tap to place a raindrop, Reset.
 - `RaindropCore` package: coordinate, journey model and journey cursor, with tests.
 - Data pipeline: GeoPackage reader, reach graph with snapping and downstream tracing, polyline encoder; golden journeys pass on the Mississippi basin.
