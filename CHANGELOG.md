@@ -3,6 +3,8 @@
 ## Unreleased
 
 - The app can carry its river data: `scripts/pack-data.sh` packs the built files into one file that the next build bundles, so a demo needs no server (`ReachFilePack`).
+- The journey's line is drawn a little coarser at river scale, so meanders no longer smear into a thick band.
+- Dark and tinted variants of the app icon.
 - A stage's length no longer counts the part of the first stream above the drop.
 - A drop in a lake that is not in the data names the lake.
 - A touch during the fall no longer leaves the camera waiting and then splashing in the wrong place; it goes straight to the first stage.
