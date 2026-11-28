@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A showcase page for the project (`docs/index.html`), published with GitHub Pages.
 - The app can carry its river data: `scripts/pack-data.sh` packs the built files into one file that the next build bundles, so a demo needs no server (`ReachFilePack`).
 - The journey's line is drawn a little coarser at river scale, so meanders no longer smear into a thick band.
 - Dark and tinted variants of the app icon.

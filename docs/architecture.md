@@ -67,6 +67,10 @@ The published layout is one-degree tiles for the reaches near a point plus one t
 - **Refreshing cached files.** A file the app has cached is never fetched again within one format version. That is right while the files do not change, and needs a decision once they are hosted.
 - **A journey across the 180th meridian** is not handled in the line or the fall.
 
+## The showcase page
+
+`docs/index.html` is a single static page, with no build step and no script, published by GitHub Pages from the `docs/` folder. It uses the recording and screenshots in `docs/media/`; redo those and it follows.
+
 ## Rules
 
 - Logic goes in `RaindropCore` with tests; views stay thin.

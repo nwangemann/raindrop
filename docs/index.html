@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raindrop: follow a raindrop to the sea</title>
+<meta name="description" content="An iOS app: tap any point on the globe and follow a raindrop from where it lands to where it ends, river by river.">
+<meta property="og:title" content="Raindrop">
+<meta property="og:description" content="Tap any point on the globe and follow a raindrop to the sea, river by river.">
+<meta property="og:image" content="media/landing.jpg">
+<link rel="icon" href="media/icon.png">
+<style>
+  :root {
+    --night: #071728;
+    --deep: #030b16;
+    --water: #38a6f2;
+    --sea: #45d4c7;
+    --ink: #f3f8fc;
+    --soft: #9fb4c8;
+    --edge: rgba(255, 255, 255, 0.12);
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--deep); }
+  body {
+    margin: 0;
+    color: var(--ink);
+    font: 17px/1.55 ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(900px 600px at 50% -10%, rgba(56, 166, 242, 0.22), transparent 70%),
+      linear-gradient(var(--deep), var(--night) 45%, var(--deep));
+    min-height: 100vh;
+  }
+  main { max-width: 980px; margin: 0 auto; padding: 56px 24px 72px; }
+  a { color: var(--water); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  .hero { display: grid; grid-template-columns: 1fr 300px; gap: 48px; align-items: center; }
+  .brand { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
+  .brand img { width: 60px; height: 60px; border-radius: 14px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); }
+  .brand span { font-size: 22px; font-weight: 650; letter-spacing: 0.01em; }
+  h1 { font-size: clamp(34px, 5.2vw, 52px); line-height: 1.08; margin: 0 0 18px; font-weight: 700; letter-spacing: -0.01em; }
+  h1 em { font-style: normal; color: var(--water); }
+  .lede { font-size: 19px; color: var(--soft); margin: 0 0 28px; max-width: 34em; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+  .button {
+    display: inline-block; padding: 11px 20px; border-radius: 999px; font-weight: 650; font-size: 16px;
+    background: var(--water); color: var(--night);
+  }
+  .button.quiet { background: rgba(255, 255, 255, 0.1); color: var(--ink); border: 1px solid var(--edge); }
+  .button:hover { text-decoration: none; filter: brightness(1.1); }
+
+  .phone {
+    width: 300px; border-radius: 44px; padding: 10px; background: #0b0f14;
+    border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px #000;
+  }
+  .phone img { display: block; width: 100%; border-radius: 34px; }
+
+  h2 { font-size: 26px; margin: 72px 0 20px; font-weight: 680; }
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 0; margin: 0; list-style: none; }
+  .features li {
+    padding: 18px 18px 20px; border-radius: 22px; border: 1px solid var(--edge);
+    background: rgba(10, 30, 52, 0.55); backdrop-filter: blur(8px);
+  }
+  .features strong { display: block; margin-bottom: 4px; font-size: 17px; }
+  .features span { color: var(--soft); font-size: 15.5px; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--water); margin-right: 8px; }
+  .dot.sea { background: var(--sea); }
+
+  .shots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+  .shots figure { margin: 0; }
+  .shots img { width: 100%; display: block; border-radius: 18px; border: 1px solid var(--edge); }
+  .shots figcaption { color: var(--soft); font-size: 14px; margin-top: 8px; text-align: center; }
+
+  .how { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  .how ol { margin: 0; padding-left: 22px; color: var(--soft); }
+  .how li { margin-bottom: 10px; }
+  .how li b { color: var(--ink); font-weight: 620; }
+  .note {
+    padding: 18px 20px; border-radius: 22px; border: 1px solid var(--edge); background: rgba(10, 30, 52, 0.55);
+    color: var(--soft); font-size: 15.5px;
+  }
+  .note b { color: var(--ink); }
+  footer { margin-top: 64px; padding-top: 22px; border-top: 1px solid var(--edge); color: var(--soft); font-size: 14.5px; }
+
+  @media (max-width: 820px) {
+    .hero { grid-template-columns: 1fr; gap: 36px; }
+    .phone { margin: 0 auto; }
+    .features { grid-template-columns: 1fr; }
+    .shots { grid-template-columns: repeat(2, 1fr); }
+    .how { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <section class="hero">
+    <div>
+      <div class="brand"><img src="media/icon.png" alt=""><span>Raindrop</span></div>
+      <h1>Where does the rain go? <em>Follow one drop</em> to the sea.</h1>
+      <p class="lede">An iOS app. Tap any point on the globe, fall with a raindrop to the spot where it lands, and follow the water downstream: every stream, river and lake by name, all the way to where it ends.</p>
+      <div class="actions">
+        <a class="button" href="https://github.com/nwangemann/raindrop">View the code on GitHub</a>
+        <a class="button quiet" href="https://github.com/nwangemann/raindrop#readme">Read how it works</a>
+      </div>
+    </div>
+    <div class="phone">
+      <img src="media/demo.gif" width="300" height="652" alt="A raindrop is dropped on Denver. The camera falls from space to the spot, then follows the water stage by stage down the South Platte, Platte, Missouri and Mississippi rivers to the Gulf of Mexico.">
+    </div>
+  </section>
+
+  <h2>What it does</h2>
+  <ul class="features">
+    <li><strong><span class="dot"></span>Tap anywhere</strong><span>The tap is corrected against what the map really draws, so the drop lands under your finger even at the edge of the Earth.</span></li>
+    <li><strong><span class="dot"></span>Fall with the drop</strong><span>The camera dives from wherever you are to the landing point while the river data for that spot loads.</span></li>
+    <li><strong><span class="dot"></span>Follow the water</strong><span>Step through the journey stage by stage. The camera flies to each one and the line shows how far along you are.</span></li>
+    <li><strong><span class="dot"></span>Read it as directions</strong><span>&ldquo;Joins the Missouri River after 1,146 km.&rdquo; Tap a line to jump to that stage.</span></li>
+    <li><strong><span class="dot sea"></span>Every ending has its words</strong><span>A sea by name, a lake with no outlet, a drop that is already at sea, land that is not mapped yet.</span></li>
+    <li><strong><span class="dot sea"></span>Built to be used</strong><span>VoiceOver can drop without aiming at the map, Reduce Motion is honoured, and the layout holds at the largest text sizes.</span></li>
+  </ul>
+
+  <h2>A journey from Denver</h2>
+  <div class="shots">
+    <figure><img src="media/globe.jpg" loading="lazy" alt="The Earth at night with the hint to tap anywhere"><figcaption>The globe</figcaption></figure>
+    <figure><img src="media/landing.jpg" loading="lazy" alt="The drop has landed in Denver; a card shows the first stage"><figcaption>The landing</figcaption></figure>
+    <figure><img src="media/river-stage.jpg" loading="lazy" alt="The South Platte River highlighted on the map"><figcaption>A river stage</figcaption></figure>
+    <figure><img src="media/journey-end.jpg" loading="lazy" alt="The Mississippi stage, ending in the Gulf of Mexico"><figcaption>To the Gulf</figcaption></figure>
+    <figure><img src="media/directions.jpg" loading="lazy" alt="The journey as a list of rivers joined, with distances"><figcaption>As directions</figcaption></figure>
+  </div>
+
+  <h2>How it works</h2>
+  <div class="how">
+    <ol>
+      <li><b>A data pipeline</b> turns a global river network into small tiles, plus one file of large rivers per region. Every river segment knows the one it flows into.</li>
+      <li><b>No backend.</b> The files are static: fetched on demand and cached, or packed into the app.</li>
+      <li><b>The app</b> finds the segment nearest the drop and follows the chain downstream, grouping segments into named stages.</li>
+      <li><b>All the deciding</b> (tracing, stages, wording, the timing of the fall) lives in a Swift package tested without a simulator.</li>
+    </ol>
+    <div class="note">
+      <p style="margin-top:0"><b>Status: a working demo, not a release.</b> River data is built for two regions so far: the Mississippi basin, and the Colorado River with the Great Basin. Elsewhere the app says the rivers are not mapped yet.</p>
+      <p style="margin-bottom:0">Everything shown here was recorded in the iOS Simulator. Swift 6, SwiftUI and MapKit, with no third-party dependencies. River data from GEOGLOWS, with names from Natural Earth and GeoNames.</p>
+    </div>
+  </div>
+
+  <footer>
+    Raindrop is open source under the MIT licence; its data sources carry their own licences, listed in the
+    <a href="https://github.com/nwangemann/raindrop/blob/main/docs/data-sources.md">data sources</a> page.
+    More: <a href="https://github.com/nwangemann/raindrop/blob/main/docs/architecture.md">architecture</a>,
+    <a href="https://github.com/nwangemann/raindrop/blob/main/docs/design.md">design</a>,
+    <a href="https://github.com/nwangemann/raindrop/blob/main/docs/performance.md">performance</a>.
+  </footer>
+</main>
+</body>
+</html>

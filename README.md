@@ -2,6 +2,8 @@
 
 Tap any point on Earth and follow a raindrop from where it lands to where it ends: the streams, tributaries, rivers and lakes it passes through on the way to the ocean.
 
+**[See the showcase page](https://nwangemann.github.io/raindrop/)**
+
 <p align="center">
   <img src="docs/media/demo.gif" width="300" alt="A raindrop is dropped on Denver: the camera falls from space to the spot, then follows the water stage by stage down the South Platte, Platte, Missouri and Mississippi to the Gulf of Mexico.">
 </p>

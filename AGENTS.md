@@ -17,7 +17,7 @@ Native iOS app. Swift 6, SwiftUI, MapKit. No third-party dependencies.
 - No dependency without an ADR in `docs/adr/`.
 - Every view the simulator needs to find gets an `accessibilityIdentifier`. On a view that holds other identified views, put `.accessibilityElement(children: .contain)` before it; otherwise the outer identifier replaces the inner ones and the UI tests cannot find them.
 - Never show an empty screen: every wait has a loading state.
-- Conventional Commits. Local only: no remote, no push.
+- Conventional Commits. The repository is public on GitHub (`origin`, `nwangemann/raindrop`), and `docs/` is its GitHub Pages site (`docs/index.html`). Push only when the person asks; everything pushed is public.
 - Process notes (plans, handoffs, reviews) live in `dev/`, which is git-ignored. Committed files never link into it.
 
 See `.claude/skills/raindrop-dev/SKILL.md` for how to build, run and verify.
