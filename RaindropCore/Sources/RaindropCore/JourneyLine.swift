@@ -45,9 +45,10 @@ public struct GeoBounds: Hashable, Sendable {
 public struct JourneyLine: Sendable {
     /// Coarser copies are made with these tolerances, and only where they save points.
     static let tolerancesKm = [0.2, 1, 5, 25]
-    /// A copy is fine to show while its tolerance is below this share of what is in view
-    /// (about a third of a point on a phone screen).
-    static let toleranceShareOfView = 1.0 / 1200
+    /// A copy is fine to show while its tolerance is below this share of what is in view: about
+    /// two points on a phone screen, under half the width the line is drawn at. Finer than that
+    /// and a meandering river's bends, each smaller than the line is wide, smear into a thick band.
+    static let toleranceShareOfView = 1.0 / 200
 
     /// Every point, from where the drop meets water to the end.
     public let points: [Coordinate]

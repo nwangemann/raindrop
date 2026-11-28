@@ -1,5 +1,5 @@
 // Draws the app icon: a raindrop falling to the Earth at night, and the river it becomes.
-// usage: swift scripts/make-icon.swift <output.png>
+// usage: swift scripts/make-icon.swift <output.png> [tinted]
 // The artwork is code so that it can be changed and redrawn; the PNG it writes is checked in.
 import CoreGraphics
 import Foundation
@@ -125,8 +125,20 @@ context.rotate(by: 0.5)
 context.fillEllipse(in: CGRect(x: -26, y: -58, width: 52, height: 116))
 context.restoreGState()
 
+// usage: make-icon.swift <output.png> [tinted]
+// "tinted" writes the greyscale version iOS colours itself when the person picks tinted icons.
+var image = context.makeImage()!
+if CommandLine.arguments.count > 2, CommandLine.arguments[2] == "tinted" {
+    let grey = CGContext(
+        data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+    )!
+    grey.draw(image, in: full)
+    image = grey.makeImage()!
+}
+
 let output = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "AppIcon.png")
 let destination = CGImageDestinationCreateWithURL(output as CFURL, UTType.png.identifier as CFString, 1, nil)!
-CGImageDestinationAddImage(destination, context.makeImage()!, nil)
+CGImageDestinationAddImage(destination, image, nil)
 guard CGImageDestinationFinalize(destination) else { fatalError("could not write \(output.path)") }
 print("wrote \(output.path)")

@@ -25,8 +25,8 @@ The app opens on the Earth at night, hanging in a dark sky. Everything the app a
 
 A raindrop falling to the Earth at night, with ripples where it is about to land and the river it becomes winding away below: the whole app in one picture. The drop is the same light-to-deep water blue as the journey's line, on the same night sky as the splash. The splash shows the same drop (`DropMark`), so the icon, the launch and the first screen are one thing.
 
-The artwork is code: `swift scripts/make-icon.swift Raindrop/Assets.xcassets/AppIcon.appiconset/AppIcon.png` redraws the 1024-point image that is checked in. It has no transparency and no rounded corners of its own; the system cuts the shape. There are no separate dark or tinted variants yet.
+The artwork is code: `swift scripts/make-icon.swift Raindrop/Assets.xcassets/AppIcon.appiconset/AppIcon.png` redraws the 1024-point image that is checked in. It has no transparency and no rounded corners of its own; the system cuts the shape. The dark variant is the same picture, which is already a night scene; the tinted variant is its greyscale (`… AppIcon-tinted.png tinted`), which iOS colours itself. Neither variant has been looked at on a home screen set to dark or tinted icons.
 
 ## Checked
 
-Seen in the simulator in this look: the hint, the stage card, the directions list, the card for a drop in the sea, the icon on the home screen and the splash. The loading card, the other failure cards, the undo offer and the about screen use the same parts and were not each looked at again after the change.
+Seen in the simulator in this look: the hint, the stage card, the directions list, the card for a drop in the sea, the icon on the home screen and the splash; later also the undo offer, the about screen, and the offline card at the largest text size. The loading card is on screen for about a tenth of a second with local data and has not been caught in this look.
