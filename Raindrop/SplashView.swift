@@ -13,9 +13,8 @@ struct SplashView: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 16) {
-                Image(systemName: "drop.fill")
-                    .font(.system(size: 64))
-                    .foregroundStyle(.tint)
+                DropMark()
+                    .frame(height: 96)
                     .scaleEffect(pulse ? 1.08 : 0.94)
                     .animation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true), value: pulse)
 

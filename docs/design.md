@@ -21,6 +21,12 @@ The app opens on the Earth at night, hanging in a dark sky. Everything the app a
 - **Three kinds of button.** A filled water capsule for the way forward (Next, Try again). A glass capsule for a step that is not the main one (Previous). A glass circle with one icon for the rest (Restart, Reset, Directions, About). Disabled buttons fade to 35%.
 - **On the map.** The journey is water blue over a pale casing, so it reads on dark and light imagery alike; the part already travelled is solid, the part ahead pale, the current stage thicker. The straight hop from the drop to the first stream is a dotted white line, to show it is a guess.
 
+## The icon
+
+A raindrop falling to the Earth at night, with ripples where it is about to land and the river it becomes winding away below: the whole app in one picture. The drop is the same light-to-deep water blue as the journey's line, on the same night sky as the splash. The splash shows the same drop (`DropMark`), so the icon, the launch and the first screen are one thing.
+
+The artwork is code: `swift scripts/make-icon.swift Raindrop/Assets.xcassets/AppIcon.appiconset/AppIcon.png` redraws the 1024-point image that is checked in. It has no transparency and no rounded corners of its own; the system cuts the shape. There are no separate dark or tinted variants yet.
+
 ## Checked
 
-Seen in the simulator in this look: the hint, the stage card, the directions list, and the card for a drop in the sea. The loading card, the other failure cards, the undo offer and the about screen use the same parts and were not each looked at again after the change.
+Seen in the simulator in this look: the hint, the stage card, the directions list, the card for a drop in the sea, the icon on the home screen and the splash. The loading card, the other failure cards, the undo offer and the about screen use the same parts and were not each looked at again after the change.
