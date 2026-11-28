@@ -27,3 +27,4 @@
 - Performance: the memory over budget is the map's own imagery cache, which levels off after two journeys; the budget is restated as no growth between journeys. Debug builds can run a scripted tour for measuring.
 - App: one designed look. Always dark, night-tinted glass cards, a water blue for the journey and a sea green for its end, rounded type, icon tiles and three button styles (`docs/design.md`).
 - App: an icon — a raindrop falling to the Earth at night and the river it becomes — drawn in code by `scripts/make-icon.swift`; the splash shows the same drop.
+- README: a demo recording and screenshots of the main screens (`docs/media/`).

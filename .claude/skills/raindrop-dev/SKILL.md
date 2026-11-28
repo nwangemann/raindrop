@@ -51,6 +51,7 @@ The splash covers the globe until the map has drawn (about 1.1 s with its fade, 
 - A negative launch argument value is read as the next key: `-startLongitude -111.89` is ignored. Store it instead (`xcrun simctl spawn <device> defaults write app.raindrop.Raindrop startLongitude -float -111.89`) and delete it afterwards (`defaults delete`). Salt Lake City (40.76, -111.89) gives an inland ending.
 - From the home camera: a tap at (330,120) is sky, (200,420) is the North Atlantic, (110,590) is Brazil (land without data).
 - Large text: `xcrun simctl ui <device> content_size accessibility-extra-large`, relaunch, look, then set it back with `content_size large`. The about button is at (366,88).
+- README media (`docs/media/`): set a clean status bar (`xcrun simctl status_bar <device> override --time 9:41 --batteryState charged --batteryLevel 100`, `clear` afterwards), record `-startDistance 14000000 -perfTour 1` for 31 s, then cut the GIF (5 frames a second, 300 px wide, about 6 MB) and the stills from the video with AVAssetImageGenerator and ImageIO in a Swift script; `sips` converts stills to JPEG. Redo them when the look changes.
 - The Write tool refuses a file changed by a shell command since it was last read; a refused write leaves the old file in place, so check the build output before trusting a simulator run.
 
 ## UI tests

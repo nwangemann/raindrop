@@ -2,6 +2,16 @@
 
 Tap any point on Earth and follow a raindrop from where it lands to where it ends: the streams, tributaries, rivers and lakes it passes through on the way to the ocean.
 
+<p align="center">
+  <img src="docs/media/demo.gif" width="300" alt="A raindrop is dropped on Denver: the camera falls from space to the spot, then follows the water stage by stage down the South Platte, Platte, Missouri and Mississippi to the Gulf of Mexico.">
+</p>
+
+| The globe | The landing | A river stage | The whole way | As directions |
+| --- | --- | --- | --- | --- |
+| ![The Earth at night with the hint to tap anywhere](docs/media/globe.jpg) | ![The drop has landed in Denver; the card shows the first stage](docs/media/landing.jpg) | ![The South Platte River highlighted on the map](docs/media/river-stage.jpg) | ![The Mississippi stage, ending in the Gulf of Mexico](docs/media/journey-end.jpg) | ![The journey as a list of rivers joined, with distances](docs/media/directions.jpg) |
+
+Recorded in the iOS Simulator, with the river data served from the same machine.
+
 An educational iOS app for curious adults. Status: **early**. Tap the globe and you fall with the raindrop to the spot where it lands, while the app fetches the river data for that spot, follows the water and draws the path. A card then walks you through the journey stage by stage (each stream, river, lake and reservoir by name, with its length), with Next and Previous buttons or a swipe; the camera flies to each stage and the map shows how far along you are. Data exists for two regions so far (the Mississippi basin, and the Colorado River with the Great Basin) and is served from your own machine. The same journey can be read as a list of directions ("Joins the Canadian River after 48 km"); tapping a line jumps to that stage. Restart goes back to the first stage and Reset clears the journey and returns to the globe; either can be taken back with Undo for a few seconds.
 
 ## How it works (planned)
