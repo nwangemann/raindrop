@@ -51,14 +51,14 @@ public struct TracedJourney: Sendable {
     /// The headwater stream the drop landed on, upstream to downstream, when it is not a reach's main channel.
     public let branch: [QuantizedPoint]?
     public let path: [TracedReach]
-    /// The whole path as one line for the map.
+    /// The path as one line for the map, from where the drop meets the water to the end.
     public let line: JourneyLine
 
     public init(journey: Journey, branch: [QuantizedPoint]?, path: [TracedReach]) {
         self.journey = journey
         self.branch = branch
         self.path = path
-        line = JourneyLine(branch: branch, path: path)
+        line = JourneyLine(branch: branch, path: path, from: journey.origin)
     }
 }
 
@@ -84,7 +84,18 @@ public enum JourneyLoadState: Sendable {
 @MainActor
 @Observable
 public final class JourneyModel {
-    public private(set) var state: JourneyLoadState = .idle
+    public private(set) var state: JourneyLoadState = .idle {
+        didSet {
+            // A journey that has just loaded starts at its first stage; anything else has no stage.
+            if case .loaded(let traced) = state {
+                cursor = JourneyCursor(journey: traced.journey)
+            } else {
+                cursor = nil
+            }
+        }
+    }
+    /// Which stage of the loaded journey is being shown; nil while no journey is loaded.
+    public private(set) var cursor: JourneyCursor?
 
     private let tracer: RiverTracer
     private var task: Task<Void, Never>?
@@ -112,6 +123,21 @@ public final class JourneyModel {
         task = nil
         generation += 1
         state = .idle
+    }
+
+    /// Step to the next stage. Does nothing at the last stage or without a journey.
+    public func nextStage() { cursor?.next() }
+
+    /// Step to the stage before. Does nothing at the first stage or without a journey.
+    public func previousStage() { cursor?.previous() }
+
+    /// Back to the first stage of the same journey.
+    public func restartJourney() { cursor?.restart() }
+
+    /// What the map should show for the current stage.
+    public var focus: StageFocus? {
+        guard case .loaded(let traced) = state, let cursor else { return nil }
+        return traced.focus(onStage: cursor.index)
     }
 
     /// Follow a drop and wait for the outcome. `drop(at:)` runs this in a task.

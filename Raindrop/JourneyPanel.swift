@@ -4,6 +4,10 @@ import SwiftUI
 /// The card at the bottom of the globe: a hint, a wait, the journey or a failure.
 struct JourneyPanel: View {
     let state: JourneyLoadState
+    /// The stage being shown, once a journey is loaded.
+    var cursor: JourneyCursor?
+    var nextStage: () -> Void = {}
+    var previousStage: () -> Void = {}
     let retry: () -> Void
     let reset: () -> Void
 
@@ -29,19 +33,11 @@ struct JourneyPanel: View {
             }
             .accessibilityIdentifier("journey-loading")
         case .loaded(let traced):
-            card {
-                Image(systemName: "drop.fill").foregroundStyle(.tint)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(traced.journey.terminus.summary)
-                        .font(.headline)
-                        .accessibilityIdentifier("journey-ending")
-                    Text(Self.detail(traced.journey))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("journey-detail")
-                }
+            if let cursor {
+                StageSheet(cursor: cursor, next: nextStage, previous: previousStage, reset: reset)
+            } else {
+                summary(traced.journey)
             }
-            .accessibilityIdentifier("journey-summary")
         case .failed(_, let failure):
             card {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
@@ -61,6 +57,23 @@ struct JourneyPanel: View {
             }
             .accessibilityIdentifier("journey-failure")
         }
+    }
+
+    /// The journey in one line, for the moment before its first stage is shown.
+    private func summary(_ journey: Journey) -> some View {
+        card {
+            Image(systemName: "drop.fill").foregroundStyle(.tint)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(journey.terminus.summary)
+                    .font(.headline)
+                    .accessibilityIdentifier("journey-ending")
+                Text(Self.detail(journey))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("journey-detail")
+            }
+        }
+        .accessibilityIdentifier("journey-summary")
     }
 
     private func card(@ViewBuilder content: () -> some View) -> some View {

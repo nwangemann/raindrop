@@ -168,3 +168,40 @@ private func waitUntilLoaded(_ model: JourneyModel) async throws {
     #expect(Stage.withArticle("Gulf of Mexico") == "the Gulf of Mexico")
     #expect(Stage.withArticle("Hudson Bay") == "Hudson Bay")
 }
+
+@MainActor
+@Test func aLoadedJourneyStartsAtItsFirstStageAndStepsThroughThem() async throws {
+    let model = makeModel(StubFetcher())
+    #expect(model.cursor == nil)
+    #expect(model.focus == nil)
+    model.nextStage()
+    #expect(model.cursor == nil)
+
+    await model.load(at: denver)
+    let count = try #require(model.cursor?.journey.stages.count)
+    #expect(model.cursor?.index == 0)
+    #expect(model.cursor?.current?.kind == .overland)
+    #expect(model.focus?.current == nil)
+
+    model.previousStage()
+    #expect(model.cursor?.index == 0)
+    model.nextStage()
+    #expect(model.cursor?.index == 1)
+    let first = try #require(model.focus?.current)
+    #expect(first.lowerBound == 0)
+    for _ in 0..<count + 3 { model.nextStage() }
+    #expect(model.cursor?.index == count - 1)
+    #expect(model.cursor?.current?.name == "Mississippi River")
+    #expect(model.focus?.travelled?.upperBound == model.focus?.current?.lowerBound)
+
+    model.restartJourney()
+    #expect(model.cursor?.index == 0)
+
+    // A new drop starts again at its first stage; Reset has no stage.
+    model.nextStage()
+    await model.load(at: denver)
+    #expect(model.cursor?.index == 0)
+    model.reset()
+    #expect(model.cursor == nil)
+    #expect(model.focus == nil)
+}

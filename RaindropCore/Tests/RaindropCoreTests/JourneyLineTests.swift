@@ -7,17 +7,24 @@ private func denverJourney() async throws -> TracedJourney {
     let tracer = RiverTracer(source: FixtureSource())
     let landing = try await tracer.land(at: Coordinate(latitude: 39.7392, longitude: -104.9903))
     let path = try await tracer.trace(from: landing)
-    return TracedJourney(
-        journey: Journey(origin: landing.tile.line(0).first!.coordinate, landing: landing, path: path),
-        branch: landing.branch, path: path
-    )
+    let origin = Coordinate(latitude: 39.7392, longitude: -104.9903)
+    return TracedJourney(journey: Journey(origin: origin, landing: landing, path: path), branch: landing.branch, path: path)
 }
 
 @Test func theLineRunsFromTheLandingToTheMouthWithoutRepeatedPoints() async throws {
     let traced = try await denverJourney()
     let line = traced.line
-    let start = (traced.branch?.first ?? traced.path[0].points[0]).coordinate
-    #expect(line.points.first == start)
+    // The line starts where the drop meets the water, not at the top of the stream it landed on.
+    let start = try #require(line.points.first)
+    let origin = traced.journey.origin
+    let overlandKm = try #require(traced.journey.stages.first { $0.kind == .overland }).lengthKm
+    let dx = (start.longitude - origin.longitude) * cos(origin.latitude * .pi / 180)
+    let km = (dx * dx + pow(start.latitude - origin.latitude, 2)).squareRoot() * RiverTracer.kmPerDegree
+    #expect(abs(km - overlandKm) < 0.02)
+    let whole = JourneyLine(branch: traced.branch, path: traced.path)
+    #expect(whole.points.first == (traced.branch?.first ?? traced.path[0].points[0]).coordinate)
+    #expect(line.points.count <= whole.points.count)
+    #expect(line.points.suffix(100) == whole.points.suffix(100))
     #expect(line.points.last == traced.path.last?.points.last?.coordinate)
     #expect(zip(line.points, line.points.dropFirst()).allSatisfy { $0 != $1 })
     let total = traced.path.reduce(traced.branch?.count ?? 0) { $0 + $1.points.count }
@@ -74,4 +81,18 @@ private func denverJourney() async throws -> TracedJourney {
     let one = JourneyLine(points: [Coordinate(latitude: 1, longitude: 2)])
     #expect(one.bounds?.extentKm == 0)
     #expect(one.overview.count == 1)
+}
+
+@Test func aLineIsCutAtThePointNearestTheDrop() {
+    let line = (0...4).map { Coordinate(latitude: 0, longitude: Double($0) * 0.01) }
+    // Beside the middle of the second segment.
+    let cut = JourneyLine.cut(line, nearest: Coordinate(latitude: 0.002, longitude: 0.015))
+    #expect(cut.count == 4)
+    #expect(abs(cut[0].longitude - 0.015) < 1e-12 && cut[0].latitude == 0)
+    #expect(Array(cut.dropFirst()) == Array(line[2...]))
+    // Beside a vertex: no doubled point. Before the start: the whole line. Past the end: its last point.
+    #expect(JourneyLine.cut(line, nearest: Coordinate(latitude: 0.001, longitude: 0.02)) == Array(line[2...]))
+    #expect(JourneyLine.cut(line, nearest: Coordinate(latitude: 0, longitude: -1)) == line)
+    #expect(JourneyLine.cut(line, nearest: Coordinate(latitude: 0, longitude: 1)) == [line[4]])
+    #expect(JourneyLine.cut([line[0]], nearest: line[3]) == [line[0]])
 }

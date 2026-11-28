@@ -43,8 +43,25 @@ struct GlobeView: View {
                     let line = traced.line.points(forVisibleKm: visibleKm).map(\.clLocation)
                     MapPolyline(coordinates: line)
                         .stroke(.white.opacity(0.85), style: Self.stroke(width: 6))
+                    // The water still ahead is pale; what the drop has travelled is solid.
                     MapPolyline(coordinates: line)
-                        .stroke(Color.accentColor, style: Self.stroke(width: 3.5))
+                        .stroke(Color.accentColor.opacity(0.4), style: Self.stroke(width: 3.5))
+                    if let hop = traced.overland {
+                        MapPolyline(coordinates: hop.map(\.clLocation))
+                            .stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [2, 6]))
+                    }
+                    if let travelled = model.focus?.travelled {
+                        MapPolyline(coordinates: stretch(travelled, of: traced.line))
+                            .stroke(Color.accentColor, style: Self.stroke(width: 3.5))
+                    }
+                    // The stage the drop is in stands out from the rest.
+                    if let current = model.focus?.current {
+                        let stage = stretch(current, of: traced.line)
+                        MapPolyline(coordinates: stage)
+                            .stroke(.white, style: Self.stroke(width: 8))
+                        MapPolyline(coordinates: stage)
+                            .stroke(Color.accentColor, style: Self.stroke(width: 5))
+                    }
                     if let end = traced.line.points.last {
                         Marker(traced.journey.terminus.label, systemImage: "water.waves", coordinate: end.clLocation)
                             .tint(.teal)
@@ -113,6 +130,9 @@ struct GlobeView: View {
         .safeAreaInset(edge: .bottom) {
             JourneyPanel(
                 state: model.state,
+                cursor: model.cursor,
+                nextStage: { model.nextStage() },
+                previousStage: { model.previousStage() },
                 retry: { model.retry() },
                 reset: {
                     endFall()
@@ -126,9 +146,10 @@ struct GlobeView: View {
             .padding(.bottom, 8)
             .animation(.default, value: panelKey)
         }
-        .onChange(of: panelKey) {
-            // While the camera is still falling, the fall shows the path when it is over.
-            if !falling, case .loaded(let traced) = model.state { showWhole(traced.line) }
+        .onChange(of: model.cursor?.index) {
+            // A journey has loaded or the stage has changed. While the camera is still falling,
+            // the fall goes to the stage when it is over.
+            if !falling { showStage() }
         }
     }
 
@@ -146,7 +167,7 @@ struct GlobeView: View {
         if !reduceMotion { fall(to: coordinate) }
     }
 
-    /// Dive from where the camera is down to the drop, splash, then pull back to show the path.
+    /// Dive from where the camera is down to the drop, splash, then go to the stage the journey is at.
     private func fall(to drop: Coordinate) {
         endFall()
         let plan = Fall(fromDistance: cameraDistance)
@@ -161,7 +182,7 @@ struct GlobeView: View {
             guard !Task.isCancelled else { return }
             splash = nil
             falling = false
-            if case .loaded(let traced) = model.state { showWhole(traced.line) }
+            showStage()
         }
     }
 
@@ -172,17 +193,19 @@ struct GlobeView: View {
         splash = nil
     }
 
-    /// Fly the camera to where the whole path is in view, with some room around it.
-    private func showWhole(_ line: JourneyLine) {
-        guard let bounds = line.bounds else { return }
+    /// Fly the camera to the stage the journey is at, with some room around it.
+    private func showStage() {
+        guard let box = model.focus?.region else { return }
         let region = MKCoordinateRegion(
-            center: bounds.center.clLocation,
-            span: MKCoordinateSpan(
-                latitudeDelta: max(bounds.latitudeSpan * 1.5, 0.05),
-                longitudeDelta: max(bounds.longitudeSpan * 1.5, 0.05)
-            )
+            center: box.center.clLocation,
+            span: MKCoordinateSpan(latitudeDelta: box.latitudeSpan, longitudeDelta: box.longitudeSpan)
         )
-        withAnimation(.easeInOut(duration: 1.5)) { position = .region(region) }
+        withAnimation(.easeInOut(duration: 1.2)) { position = .region(region) }
+    }
+
+    /// A stretch of the line, as detailed as what is in view needs.
+    private func stretch(_ range: ClosedRange<Int>, of line: JourneyLine) -> [CLLocationCoordinate2D] {
+        line.points(in: range, forVisibleKm: visibleKm).map(\.clLocation)
     }
 
     private static func stroke(width: CGFloat) -> StrokeStyle {

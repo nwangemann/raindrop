@@ -1,0 +1,141 @@
+import RaindropCore
+import SwiftUI
+
+/// The card for a loaded journey: the stage the drop is in, with buttons and a swipe to step through the stages.
+struct StageSheet: View {
+    let cursor: JourneyCursor
+    let next: () -> Void
+    let previous: () -> Void
+    let reset: () -> Void
+
+    /// Which way the last step went, so the new stage slides in from that side.
+    @State private var forward = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                if let stage = cursor.current {
+                    stageText(stage)
+                        .id(stage.id)
+                        .transition(.push(from: forward ? .trailing : .leading))
+                }
+                Spacer(minLength: 8)
+                Button("Reset", systemImage: "arrow.counterclockwise", action: reset)
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("reset")
+            }
+            StageProgressBar(before: cursor.shareBefore, current: cursor.shareOfCurrent)
+            HStack {
+                Button("Previous", systemImage: "chevron.left") { step(forward: false) }
+                    .disabled(!cursor.canGoBack)
+                    .accessibilityIdentifier("stage-previous")
+                Spacer()
+                Text(cursor.positionText)
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("stage-position")
+                Spacer()
+                Button("Next", systemImage: "chevron.right") { step(forward: true) }
+                    .labelStyle(TrailingIconLabelStyle())
+                    .disabled(!cursor.canGoForward)
+                    .accessibilityIdentifier("stage-next")
+            }
+            .buttonStyle(.bordered)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(cursor.journey.terminus.summary)
+                    .font(.footnote.weight(.semibold))
+                    .accessibilityIdentifier("journey-ending")
+                Text(JourneyPanel.detail(cursor.journey))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("journey-detail")
+            }
+        }
+        .padding(12)
+        .background(.regularMaterial, in: .rect(cornerRadius: 16))
+        .clipShape(.rect(cornerRadius: 16))
+        .contentShape(.rect(cornerRadius: 16))
+        // A sideways swipe anywhere on the card steps like the buttons do.
+        .gesture(
+            DragGesture(minimumDistance: 24).onEnded { drag in
+                let across = drag.translation.width
+                guard abs(across) > 40, abs(across) > abs(drag.translation.height) * 1.5 else { return }
+                step(forward: across < 0)
+            }
+        )
+        .accessibilityIdentifier("stage-sheet")
+    }
+
+    private func stageText(_ stage: Stage) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: stage.kind == .overland ? "drop.fill" : "water.waves")
+                .foregroundStyle(.tint)
+                .frame(width: 24)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(stage.title)
+                    .font(.headline)
+                    .accessibilityIdentifier("stage-title")
+                Text(stage.detailText())
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("stage-detail")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func step(forward: Bool) {
+        guard forward ? cursor.canGoForward : cursor.canGoBack else { return }
+        self.forward = forward
+        withAnimation(.snappy) { forward ? next() : previous() }
+    }
+}
+
+/// How far along the journey the drop is: what is behind it, the stage it is in, and what is left.
+private struct StageProgressBar: View {
+    let before: Double
+    let current: Double
+
+    var body: some View {
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            // Even a stage that is a sliver of the journey stays visible.
+            let currentWidth = max(width * current, 6)
+            let beforeWidth = min(width * before, width - currentWidth)
+            ZStack(alignment: .leading) {
+                Capsule().fill(.tint.opacity(0.18))
+                Capsule().fill(.tint.opacity(0.45)).frame(width: beforeWidth + currentWidth)
+                Capsule().fill(.tint).frame(width: currentWidth).offset(x: beforeWidth)
+            }
+        }
+        .frame(height: 6)
+        .accessibilityElement()
+        .accessibilityLabel("Progress along the journey")
+        .accessibilityValue("\(Int(((before + current) * 100).rounded())) percent")
+        .accessibilityIdentifier("stage-progress")
+    }
+}
+
+private struct TrailingIconLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) {
+            configuration.title
+            configuration.icon
+        }
+    }
+}
+
+#Preview {
+    let journey = Journey(
+        origin: Coordinate(latitude: 39.74, longitude: -104.99),
+        stages: [
+            Stage(id: 0, name: nil, kind: .overland, lengthKm: 0.4),
+            Stage(id: 1, name: "South Platte River", kind: .river, lengthKm: 600),
+            Stage(id: 2, name: "Mississippi River", kind: .river, lengthKm: 1900),
+        ],
+        terminus: .ocean(name: "Gulf of Mexico")
+    )
+    StageSheet(cursor: JourneyCursor(journey: journey), next: {}, previous: {}, reset: {})
+        .padding()
+}
