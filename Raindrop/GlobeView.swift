@@ -89,6 +89,9 @@ struct GlobeView: View {
                         // Before the map places the mark it sits at the corner; a real position means the map has drawn.
                         if !mapReady, point.x > 1, point.y > 1 {
                             mapReady = true
+#if DEBUG
+                            NSLog("RDPERF map ready")
+#endif
                             onMapReady()
                         }
                     }
@@ -205,6 +208,12 @@ struct GlobeView: View {
             .animation(.default, value: panelKey)
             .animation(.default, value: model.undoOffer)
         }
+#if DEBUG
+        .onChange(of: model.lastLoadSeconds) {
+            // For measuring against the performance budgets; read with `log stream`.
+            NSLog("RDPERF load %.3f s", model.lastLoadSeconds ?? -1)
+        }
+#endif
         .onChange(of: model.cursor?.index) {
             // A journey has loaded or the stage has changed. While the camera is still falling,
             // the fall goes to the stage when it is over.

@@ -23,3 +23,4 @@
 - App: the splash now leaves when the map has drawn rather than on a timer, never sooner than 0.6 s or later than 4 s (`SplashGate` in `RaindropCore`).
 - App: edge cases have their own words. A tap that misses the Earth says so; a drop in the sea is "Already at sea" with the sea's name; land without data is "No rivers mapped here yet".
 - App: an about screen with what to keep in mind and credits for GEOGLOWS, GeoNames, Natural Earth and Apple Maps. Accessibility: a VoiceOver action to drop in the middle of the map, Reduce Motion honoured throughout, and a stage card that holds together at the largest text sizes.
+- Performance: budgets measured in the simulator and recorded in `docs/performance.md`. Launch, journey loading and app size are within budget; memory over a long journey is not yet.

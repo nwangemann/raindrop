@@ -174,6 +174,10 @@ public final class JourneyModel {
 
     private let seas: (any SeaLookup)?
 
+    /// How long the last drop took from the tap to a journey or a failure, in seconds:
+    /// fetching what was not cached, decoding, tracing and building the stages.
+    public private(set) var lastLoadSeconds: Double?
+
     /// `seas` is asked only when a point has no river data, to tell the sea from land that is not mapped.
     public init(source: any ReachFileSource, seas: (any SeaLookup)? = nil) {
         tracer = RiverTracer(source: source)
@@ -269,6 +273,7 @@ public final class JourneyModel {
         let mine = generation
         withdrawUndo()
         state = .loading(origin)
+        let began = ContinuousClock.now
         let outcome: JourneyLoadState
         do {
             outcome = .loaded(try await Self.trace(origin, with: tracer))
@@ -283,7 +288,10 @@ public final class JourneyModel {
             }
             outcome = .failed(origin, failure)
         }
-        if mine == generation { state = outcome }
+        if mine == generation {
+            lastLoadSeconds = (ContinuousClock.now - began) / .seconds(1)
+            state = outcome
+        }
     }
 
     /// Runs off the main actor: decoding and tracing are the heavy part.

@@ -393,3 +393,17 @@ private func failure(atSeaPointWith answer: SeaAnswer?) async -> JourneyFailure?
         return
     }
 }
+
+@MainActor
+@Test func aLoadRecordsHowLongItTookAndTracingFromLocalFilesIsFast() async {
+    let model = makeModel(StubFetcher())
+    #expect(model.lastLoadSeconds == nil)
+    await model.load(at: denver)
+    let cold = model.lastLoadSeconds ?? .infinity
+    // Second time the files are in memory: this is decoding done, tracing and stage building only.
+    await model.load(at: denver)
+    let warm = model.lastLoadSeconds ?? .infinity
+    print("PERF Denver journey: first load \(cold) s, files in memory \(warm) s")
+    // The budget is 100 ms on a phone; the test machine is faster, so this only catches a collapse.
+    #expect(warm < 0.5)
+}

@@ -53,7 +53,7 @@ Runs the UI tests in a simulator (iPhone 17 Pro unless you pass another name or 
 | `pipeline/` | Offline Python tools that turn source river data into the app's data files |
 | `Config/` | Info.plist additions (launch screen) |
 | `scripts/` | Local checks and the development data server |
-| `docs/` | Architecture, decisions, data sources |
+| `docs/` | Architecture, decisions, data sources, [performance](docs/performance.md) |
 
 ## Licence
 
