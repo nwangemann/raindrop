@@ -205,3 +205,20 @@ private func waitUntilLoaded(_ model: JourneyModel) async throws {
     #expect(model.cursor == nil)
     #expect(model.focus == nil)
 }
+
+@MainActor
+@Test func theModelJumpsToAStageFromTheDirections() async throws {
+    let model = makeModel(StubFetcher())
+    model.showStage(2)
+    #expect(model.cursor == nil)
+    await model.load(at: denver)
+    let directions = try #require(model.cursor?.journey.directions)
+    #expect(directions.last?.title == "Reaches the Gulf of Mexico")
+    #expect(directions.first?.title.hasPrefix("Runs over land to ") == true)
+    let missouri = try #require(directions.first { $0.title == "Joins the Missouri River" })
+    model.showStage(missouri.stageIndex)
+    #expect(model.cursor?.current?.name == "Missouri River")
+    #expect(model.focus?.current != nil)
+    model.showStage(try #require(directions.last).stageIndex)
+    #expect(model.cursor?.canGoForward == false)
+}

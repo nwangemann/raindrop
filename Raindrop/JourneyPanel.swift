@@ -8,6 +8,7 @@ struct JourneyPanel: View {
     var cursor: JourneyCursor?
     var nextStage: () -> Void = {}
     var previousStage: () -> Void = {}
+    var showStage: (Int) -> Void = { _ in }
     let retry: () -> Void
     let reset: () -> Void
 
@@ -34,7 +35,7 @@ struct JourneyPanel: View {
             .accessibilityIdentifier("journey-loading")
         case .loaded(let traced):
             if let cursor {
-                StageSheet(cursor: cursor, next: nextStage, previous: previousStage, reset: reset)
+                StageSheet(cursor: cursor, next: nextStage, previous: previousStage, show: showStage, reset: reset)
             } else {
                 summary(traced.journey)
             }
@@ -89,12 +90,10 @@ struct JourneyPanel: View {
         .background(.regularMaterial, in: .rect(cornerRadius: 16))
     }
 
-    /// "Starts in the South Platte River · 5 stages · 4,153 km"
+    /// "5 stages · 4,153 km"
     static func detail(_ journey: Journey) -> String {
         let stages = journey.stages.count == 1 ? "1 stage" : "\(journey.stages.count) stages"
-        let km = journey.totalLengthKm.formatted(.number.precision(.fractionLength(0)))
-        let first = journey.stages.first { $0.kind != .overland }?.phrase
-        return [first.map { "Starts in \($0)" }, stages, "\(km) km"].compactMap { $0 }.joined(separator: " · ")
+        return "\(stages) · \(Stage.lengthText(km: journey.totalLengthKm))"
     }
 }
 

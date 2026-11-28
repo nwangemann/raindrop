@@ -131,6 +131,9 @@ public final class JourneyModel {
     /// Step to the stage before. Does nothing at the first stage or without a journey.
     public func previousStage() { cursor?.previous() }
 
+    /// Go straight to a stage of the loaded journey.
+    public func showStage(_ index: Int) { cursor?.jump(to: index) }
+
     /// Back to the first stage of the same journey.
     public func restartJourney() { cursor?.restart() }
 

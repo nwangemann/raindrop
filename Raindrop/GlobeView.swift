@@ -133,6 +133,7 @@ struct GlobeView: View {
                 cursor: model.cursor,
                 nextStage: { model.nextStage() },
                 previousStage: { model.previousStage() },
+                showStage: { model.showStage($0) },
                 retry: { model.retry() },
                 reset: {
                     endFall()

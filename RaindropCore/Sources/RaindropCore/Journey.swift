@@ -135,6 +135,12 @@ public struct JourneyCursor: Hashable, Sendable {
         if canGoBack { index -= 1 }
     }
 
+    /// Go straight to a stage. An index past either end goes to that end.
+    public mutating func jump(to stage: Int) {
+        guard !journey.stages.isEmpty else { return }
+        index = min(max(stage, 0), journey.stages.count - 1)
+    }
+
     public mutating func restart() {
         index = 0
     }

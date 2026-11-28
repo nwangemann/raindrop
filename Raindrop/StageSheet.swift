@@ -6,10 +6,13 @@ struct StageSheet: View {
     let cursor: JourneyCursor
     let next: () -> Void
     let previous: () -> Void
+    /// Go straight to the stage at an index.
+    let show: (Int) -> Void
     let reset: () -> Void
 
     /// Which way the last step went, so the new stage slides in from that side.
     @State private var forward = true
+    @State private var showingDirections = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -42,15 +45,38 @@ struct StageSheet: View {
                     .accessibilityIdentifier("stage-next")
             }
             .buttonStyle(.bordered)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(cursor.journey.terminus.summary)
-                    .font(.footnote.weight(.semibold))
-                    .accessibilityIdentifier("journey-ending")
-                Text(JourneyPanel.detail(cursor.journey))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("journey-detail")
+            // How the journey ends; tapping it opens the whole journey as directions.
+            Button {
+                showingDirections = true
+            } label: {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(cursor.journey.terminus.summary)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .accessibilityIdentifier("journey-ending")
+                        Text(JourneyPanel.detail(cursor.journey))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.leading)
+                            .accessibilityIdentifier("journey-detail")
+                    }
+                    Spacer(minLength: 8)
+                    Label("Directions", systemImage: "list.bullet")
+                        .labelStyle(.iconOnly)
+                        .foregroundStyle(.tint)
+                }
+                .contentShape(.rect)
             }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("directions-open")
+        }
+        .sheet(isPresented: $showingDirections) {
+            DirectionsList(cursor: cursor) { index in
+                forward = index >= cursor.index
+                withAnimation(.snappy) { show(index) }
+            }
+            .presentationDetents([.medium, .large])
         }
         .padding(12)
         .background(.regularMaterial, in: .rect(cornerRadius: 16))
@@ -136,6 +162,6 @@ private struct TrailingIconLabelStyle: LabelStyle {
         ],
         terminus: .ocean(name: "Gulf of Mexico")
     )
-    StageSheet(cursor: JourneyCursor(journey: journey), next: {}, previous: {}, reset: {})
+    StageSheet(cursor: JourneyCursor(journey: journey), next: {}, previous: {}, show: { _ in }, reset: {})
         .padding()
 }
