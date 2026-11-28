@@ -53,7 +53,7 @@ struct GlobeView: View {
     var body: some View {
         MapReader { proxy in
             Map(position: $position) {
-                if case .loaded(let traced) = model.state {
+                if case .loaded(let traced) = model.state, Self.drawsLines {
                     // A pale casing under the line keeps it readable over dark and light imagery alike.
                     let line = traced.line.points(forVisibleKm: visibleKm).map(\.clLocation)
                     MapPolyline(coordinates: line)
@@ -91,6 +91,7 @@ struct GlobeView: View {
                             mapReady = true
 #if DEBUG
                             NSLog("RDPERF map ready")
+                            if PerfSwitches.tours > 0 { tour() }
 #endif
                             onMapReady()
                         }
@@ -109,7 +110,7 @@ struct GlobeView: View {
                         .tint(Color.accentColor)
                 }
             }
-            .mapStyle(.hybrid(elevation: .realistic))
+            .mapStyle(.hybrid(elevation: Self.flatMap ? .flat : .realistic))
             .onMapCameraChange(frequency: .onEnd) { context in
                 // What is in view decides how detailed a copy of the line is drawn.
                 let span = context.region.span
@@ -220,6 +221,39 @@ struct GlobeView: View {
             if !falling { showStage() }
         }
     }
+
+#if DEBUG
+    private static var drawsLines: Bool { !PerfSwitches.noLines }
+    private static var flatMap: Bool { PerfSwitches.flat }
+
+    /// Drop at the middle of the view and step through every stage; for repeatable measurements.
+    private func tour() {
+        Task {
+            let place = cameraCentre
+            for run in 1...PerfSwitches.tours {
+                try? await Task.sleep(for: .seconds(1.5))
+                dropped(at: place)
+                // The fall, the splash and the flight to the first stage.
+                try? await Task.sleep(for: .seconds(8))
+                while model.cursor?.canGoForward == true {
+                    model.nextStage()
+                    try? await Task.sleep(for: .seconds(3))
+                }
+                try? await Task.sleep(for: .seconds(3))
+                NSLog("RDPERF tour %d done", run)
+                if run < PerfSwitches.tours {
+                    endFall()
+                    model.reset()
+                    position = GlobeView.home
+                    try? await Task.sleep(for: .seconds(3))
+                }
+            }
+        }
+    }
+#else
+    private static let drawsLines = true
+    private static let flatMap = false
+#endif
 
     /// A tap has been resolved; nil means it was not on the Earth, which does nothing.
     private func dropped(at coordinate: Coordinate?) {

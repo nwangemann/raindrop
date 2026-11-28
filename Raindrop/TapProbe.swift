@@ -65,6 +65,18 @@ enum StartCamera {
     }
 }
 
+/// Debug-only switches for measuring memory and speed (see `docs/performance.md`).
+///
+/// `-perfTour <n>` drops at the middle of the first view once the map is ready and steps through
+/// every stage, three seconds apart, n times over, resetting in between. `-perfNoLines 1` leaves the journey's lines off the map and
+/// `-perfFlat 1` draws the map without terrain, to see what each costs.
+enum PerfSwitches {
+    /// How many times to run the tour; between runs the journey is reset and the camera goes home.
+    static var tours: Int { UserDefaults.standard.integer(forKey: "perfTour") }
+    static var noLines: Bool { UserDefaults.standard.bool(forKey: "perfNoLines") }
+    static var flat: Bool { UserDefaults.standard.bool(forKey: "perfFlat") }
+}
+
 struct TapProbeDot: View {
     var body: some View {
         Circle()
