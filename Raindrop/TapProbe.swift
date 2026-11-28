@@ -45,6 +45,24 @@ enum TapProbe {
     }
 }
 
+/// Debug-only: start the camera somewhere other than the whole globe, so a UI test can tap a known place.
+///
+/// Launch with `-startDistance <metres>` and optionally `-startLatitude`, `-startLongitude`
+/// (Denver when left out). A tap at the middle of the map then lands on that place.
+enum StartCamera {
+    static var camera: MapCameraPosition? {
+        let defaults = UserDefaults.standard
+        let distance = defaults.double(forKey: "startDistance")
+        guard distance > 0 else { return nil }
+        let latitude = defaults.object(forKey: "startLatitude") == nil ? 39.7392 : defaults.double(forKey: "startLatitude")
+        let longitude = defaults.object(forKey: "startLongitude") == nil ? -104.9903 : defaults.double(forKey: "startLongitude")
+        return .camera(MapCamera(
+            centerCoordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
+            distance: distance
+        ))
+    }
+}
+
 struct TapProbeDot: View {
     var body: some View {
         Circle()

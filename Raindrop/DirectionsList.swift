@@ -36,6 +36,8 @@ struct DirectionsList: View {
                 }
             }
         }
+        // A container of its own, so the identifier does not replace those of the views inside.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("directions")
     }
 

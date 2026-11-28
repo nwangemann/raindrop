@@ -35,13 +35,20 @@ Open `Raindrop.xcodeproj` in Xcode and run the `Raindrop` scheme on a simulator.
 ./scripts/check.sh
 ```
 
-Runs the `RaindropCore` unit tests on the host, then builds the app for the iOS Simulator.
+Runs the `RaindropCore` unit tests on the host (and the pipeline tests when its environment exists), then builds the app and its UI tests for the iOS Simulator.
+
+```sh
+./scripts/ui-test.sh
+```
+
+Runs the UI tests in a simulator (iPhone 17 Pro unless you pass another name or id): a drop near Denver, every stage forward and back, the directions, Restart, Reset and Undo. They follow a real journey, so they need the river data for the Mississippi region in `pipeline/out/`; the script starts the data server if it is not running. About a minute and a half.
 
 ## Layout
 
 | Path | What |
 |---|---|
 | `Raindrop/` | The SwiftUI app (views, assets) |
+| `RaindropUITests/` | UI tests that drive the app in the simulator |
 | `RaindropCore/` | Swift package with the pure logic and its tests; no UI imports |
 | `pipeline/` | Offline Python tools that turn source river data into the app's data files |
 | `Config/` | Info.plist additions (launch screen) |

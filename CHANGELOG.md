@@ -19,3 +19,4 @@
 - App: a tap now loads the journey. River data files are fetched over HTTP and cached on disk (`CachedReachFileSource`); the bottom card shows a spinner while they download, then where the journey ends, or a failure with a retry. `scripts/serve-data.sh` serves the pipeline's output to the simulator until the data is hosted.
 - App: the journey is drawn on the map from the drop to a marker at its end, and the camera flies to show all of it. `JourneyLine` in `RaindropCore` holds the line, its bounds and simplified copies for wider views.
 - App: Restart (back to the first stage) and Reset (back to the globe) are always on the stage card, and each can be taken back with Undo for six seconds.
+- UI tests: a test target drives a drop near Denver through every stage, the directions, Restart, Reset and Undo in the simulator (`scripts/ui-test.sh`); `scripts/check.sh` builds them.

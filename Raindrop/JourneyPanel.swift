@@ -33,6 +33,8 @@ struct JourneyPanel: View {
                         .accessibilityIdentifier("drop-coordinate")
                 }
             }
+            // A container of its own, so the identifier does not replace those of the views inside.
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("journey-loading")
         case .loaded(let traced):
             if let cursor {
@@ -59,6 +61,8 @@ struct JourneyPanel: View {
                     }
                 }
             }
+            // A container of its own, so the identifier does not replace those of the views inside.
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("journey-failure")
         }
     }
@@ -77,6 +81,8 @@ struct JourneyPanel: View {
                     .accessibilityIdentifier("journey-detail")
             }
         }
+        // A container of its own, so the identifier does not replace those of the views inside.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("journey-summary")
     }
 

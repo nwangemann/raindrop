@@ -20,6 +20,8 @@ struct UndoBar: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .background(.regularMaterial, in: .capsule)
+        // A container of its own, so the identifier does not replace those of the views inside.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("undo-bar")
         .task(id: offer.id) {
             try? await Task.sleep(for: UndoOffer.lifetime)

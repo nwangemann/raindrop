@@ -46,6 +46,18 @@ The splash covers the globe for about 1.7 s after launch; wait before tapping.
 - The simulator swipe that brings North America to the middle does not land the same way twice; take a screenshot and pick the tap point from it.
 - The Write tool refuses a file changed by a shell command since it was last read; a refused write leaves the old file in place, so check the build output before trusting a simulator run.
 
+## UI tests
+
+```sh
+./scripts/ui-test.sh ED45F983-7E8A-4559-91BB-4271F43FD8DC
+```
+
+About 1.5 minutes; starts the data server if it is not answering; log in `build/ui-test.log`. Run it in the background. One test: add `-only-testing:RaindropUITests/JourneyFlowUITests/<name>` to an `xcodebuild ... test` call like the script's.
+
+- The tests launch with `-startDistance 300000` (camera 300 km over Denver; `StartCamera` in `TapProbe.swift`, debug builds) and tap the middle of the window. That drop gives 6 stages ending in the Mississippi River; assert on the count read from `stage-position`, not on a fixed number.
+- When a test cannot find an element, print `app.debugDescription` and read the identifiers: an identifier on a container without `.accessibilityElement(children: .contain)` overwrites every child's identifier.
+- The UI test target's ids in `project.pbxproj` are `A1…20` to `A1…2A`; the shared scheme in `xcshareddata/xcschemes/Raindrop.xcscheme` lists it under Test. A new test target must be added to that scheme by hand.
+
 ## Pipeline
 
 ```sh

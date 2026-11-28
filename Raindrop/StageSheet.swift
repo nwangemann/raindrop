@@ -101,6 +101,8 @@ struct StageSheet: View {
                 step(forward: across < 0)
             }
         )
+        // A container of its own, so the identifier does not replace those of the views inside.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("stage-sheet")
     }
 

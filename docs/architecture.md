@@ -17,6 +17,10 @@ SwiftUI, MapKit, Swift 6 language mode. No third-party dependencies.
 
 The Xcode project uses a file-system-synchronized group for `Raindrop/`, so new source files are picked up without editing the project file.
 
+### UI tests (`RaindropUITests/`)
+
+A UI test target drives the built app in the simulator through the accessibility identifiers the views carry. `JourneyFlowUITests` drops near Denver, checks the journey ends in the Gulf of Mexico, steps forward to the last stage and back to the first, jumps to a stage from the directions, and checks Restart, Reset and both Undos, including that the offer goes away by itself. A second test presses Next while the camera is still falling and checks the stage is kept after the landing. In debug builds the launch argument `-startDistance <metres>` (with optional `-startLatitude`, `-startLongitude`) starts the camera close over a place, so a tap at the middle of the screen is a known drop. The tests follow real data, so they run from `scripts/ui-test.sh`, which makes sure the data server is up, and are not part of `scripts/check.sh`; that script only builds them. The folder is a file-system-synchronized group like `Raindrop/`.
+
 ## 2. Core (`RaindropCore/`) — started
 
 A local Swift package holding everything that is not UI. It imports neither SwiftUI nor MapKit, so it is tested on the host with `swift test`, without a simulator.

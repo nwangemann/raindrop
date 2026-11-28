@@ -10,7 +10,7 @@ struct GlobeView: View {
     )
 
 #if DEBUG
-    private static let start = TapProbe.camera ?? home
+    private static let start = TapProbe.camera ?? StartCamera.camera ?? home
     @State private var probeDot: Coordinate?
 #else
     private static let start = home
