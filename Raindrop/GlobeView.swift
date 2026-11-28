@@ -4,14 +4,20 @@ import SwiftUI
 
 /// The globe. Tap anywhere to place the raindrop and follow it; Reset clears it.
 struct GlobeView: View {
+    private static let homeCentre = Coordinate(latitude: 20, longitude: -40)
     private static let home = MapCameraPosition.camera(
-        MapCamera(
-            centerCoordinate: CLLocationCoordinate2D(latitude: 20, longitude: -40),
-            distance: 30_000_000
-        )
+        MapCamera(centerCoordinate: homeCentre.clLocation, distance: 30_000_000)
     )
 
-    @State private var position = GlobeView.home
+#if DEBUG
+    private static let start = TapProbe.camera ?? home
+    @State private var probeDot: Coordinate?
+#else
+    private static let start = home
+#endif
+
+    @State private var position = GlobeView.start
+    @State private var taps = TapResolver(mark: GlobeView.homeCentre)
     private static let wholeGlobeKm = 20_000.0
 
     /// Roughly how many kilometres the map shows across its shorter side.
@@ -33,6 +39,15 @@ struct GlobeView: View {
                             .tint(.teal)
                     }
                 }
+                // Invisible; the tap resolver reads where the map draws it.
+                Annotation("", coordinate: taps.mark.clLocation, anchor: .center) {
+                    TapMark { taps.markDrawn(at: $0) }
+                }
+#if DEBUG
+                if let probeDot {
+                    Annotation("", coordinate: probeDot.clLocation, anchor: .center) { TapProbeDot() }
+                }
+#endif
                 if let drop = model.state.origin {
                     Marker("Raindrop", systemImage: "drop.fill", coordinate: drop.clLocation)
                         .tint(Color.accentColor)
@@ -45,10 +60,19 @@ struct GlobeView: View {
                 let km = min(span.latitudeDelta, span.longitudeDelta) * 111
                 visibleKm = km.isFinite && km > 0 ? km : GlobeView.wholeGlobeKm
             }
-            .onTapGesture { point in
-                guard let tapped = proxy.convert(point, from: .local) else { return }
-                withAnimation { model.drop(at: Coordinate(tapped)) }
+            .onTapGesture(coordinateSpace: .global) { point in
+                // The map's own conversion is off on the globe; the resolver corrects it.
+                taps.tapped(at: point) { aim in
+                    proxy.convert(aim, from: .global).map(Coordinate.init)
+                } finish: { coordinate in
+                    dropped(at: coordinate)
+                }
             }
+#if DEBUG
+            .overlay(alignment: .top) {
+                if TapProbe.isOn { TapProbeReadout(last: taps.last) }
+            }
+#endif
         }
         .accessibilityIdentifier("globe")
         .safeAreaInset(edge: .bottom) {
@@ -69,6 +93,18 @@ struct GlobeView: View {
         .onChange(of: panelKey) {
             if case .loaded(let traced) = model.state { showWhole(traced.line) }
         }
+    }
+
+    /// A tap has been resolved; nil means it was not on the Earth, which does nothing.
+    private func dropped(at coordinate: Coordinate?) {
+#if DEBUG
+        if TapProbe.isOn {
+            probeDot = coordinate
+            return
+        }
+#endif
+        guard let coordinate else { return }
+        withAnimation { model.drop(at: coordinate) }
     }
 
     /// Fly the camera to where the whole path is in view, with some room around it.

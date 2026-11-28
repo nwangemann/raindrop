@@ -38,7 +38,8 @@ The splash covers the globe for about 1.7 s after launch; wait before tapping.
 - The project file is hand-written (`objectVersion = 77`). Sources under `Raindrop/` are synchronized automatically. Adding a target or a package means editing `project.pbxproj` by hand; keep the 24-character ids in the `A1…` series unique.
 - `Info.plist` must stay in `Config/`. Inside `Raindrop/` it would be copied as a resource and the build fails with a duplicate-output error.
 - `.tint(.accentColor)` does not compile on map content; write `Color.accentColor`.
-- On the far-zoomed globe, `MapProxy.convert` is imprecise: a tap landed about 35 points from the marker it produced. Verify tap accuracy at closer zoom before relying on it.
+- On the globe `MapProxy.convert` acts as if the map were flat (exact at the screen centre, up to 47 pt out at the home zoom). Never use it directly for a tap: `TapResolver` corrects it against where an invisible annotation is drawn. Annotation content reports its position only in the `.global` coordinate space; named spaces do not reach it. To check accuracy: `xcrun simctl launch <device> app.raindrop.Raindrop -tapProbeDistance 30000000` (debug builds), tap, and read the readout at the top (offset in points, steps, ms); a tap places a yellow dot instead of starting a journey.
+- The Write tool refuses a file changed by a shell command since it was last read; a refused write leaves the old file in place, so check the build output before trusting a simulator run.
 
 ## Pipeline
 
