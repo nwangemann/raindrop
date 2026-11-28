@@ -21,3 +21,4 @@
 - App: Restart (back to the first stage) and Reset (back to the globe) are always on the stage card, and each can be taken back with Undo for six seconds.
 - UI tests: a test target drives a drop near Denver through every stage, the directions, Restart, Reset and Undo in the simulator (`scripts/ui-test.sh`); `scripts/check.sh` builds them.
 - App: the splash now leaves when the map has drawn rather than on a timer, never sooner than 0.6 s or later than 4 s (`SplashGate` in `RaindropCore`).
+- App: edge cases have their own words. A tap that misses the Earth says so; a drop in the sea is "Already at sea" with the sea's name; land without data is "No rivers mapped here yet".

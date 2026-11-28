@@ -4,6 +4,8 @@ import SwiftUI
 /// The card at the bottom of the globe: a hint, a wait, the journey or a failure.
 struct JourneyPanel: View {
     let state: JourneyLoadState
+    /// True for a moment after a tap that did not land on the Earth.
+    var missedTap = false
     /// The stage being shown, once a journey is loaded.
     var cursor: JourneyCursor?
     var nextStage: () -> Void = {}
@@ -16,12 +18,12 @@ struct JourneyPanel: View {
     var body: some View {
         switch state {
         case .idle:
-            Text("Tap anywhere to drop a raindrop")
+            Text(missedTap ? "That tap missed the Earth. Tap on the globe." : "Tap anywhere to drop a raindrop")
                 .font(.callout)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 .background(.regularMaterial, in: .capsule)
-                .accessibilityIdentifier("hint")
+                .accessibilityIdentifier(missedTap ? "hint-missed" : "hint")
         case .loading(let origin):
             card {
                 ProgressView()
@@ -46,7 +48,11 @@ struct JourneyPanel: View {
             }
         case .failed(_, let failure):
             card {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                if case .atSea = failure {
+                    Image(systemName: "water.waves").foregroundStyle(.teal)
+                } else {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                }
                 VStack(alignment: .leading, spacing: 6) {
                     Text(failure.title)
                         .font(.headline)

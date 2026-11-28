@@ -24,7 +24,7 @@ struct GlobeView: View {
 
     /// Roughly how many kilometres the map shows across its shorter side.
     @State private var visibleKm = GlobeView.wholeGlobeKm
-    @State private var model = JourneyModel(source: DataConfig.makeSource())
+    @State private var model = JourneyModel(source: DataConfig.makeSource(), seas: GeocoderSeaLookup())
 
     /// How far the camera is from the ground, in metres; the fall starts from here.
     @State private var cameraDistance = 30_000_000.0
@@ -39,6 +39,9 @@ struct GlobeView: View {
 
     /// Called when the map has drawn its first annotation; the splash waits for this.
     var onMapReady: () -> Void = {}
+    /// Set for a few seconds after a tap that was not on the Earth; the hint says so.
+    @State private var missedTap: Task<Void, Never>?
+    @State private var showMissedTap = false
     @State private var mapReady = false
     /// Changes a few times a second until the map is ready. The mark's position only reaches
     /// SwiftUI on a view update, and nothing else updates this view while the splash is up.
@@ -162,6 +165,7 @@ struct GlobeView: View {
                 }
                 JourneyPanel(
                     state: model.state,
+                    missedTap: showMissedTap,
                     cursor: model.cursor,
                     nextStage: { model.nextStage() },
                     previousStage: { model.previousStage() },
@@ -197,7 +201,18 @@ struct GlobeView: View {
             return
         }
 #endif
-        guard let coordinate else { return }
+        missedTap?.cancel()
+        guard let coordinate else {
+            // Sky, the very edge of the globe, or the far side of a pole: say so for a moment.
+            withAnimation { showMissedTap = true }
+            missedTap = Task {
+                try? await Task.sleep(for: .seconds(3))
+                guard !Task.isCancelled else { return }
+                withAnimation { showMissedTap = false }
+            }
+            return
+        }
+        showMissedTap = false
         withAnimation { model.drop(at: coordinate) }
         // With Reduce Motion on there is no dive; the camera just moves to the path when it is ready.
         if !reduceMotion { fall(to: coordinate) }

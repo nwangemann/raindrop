@@ -1,14 +1,32 @@
 import Foundation
 import Observation
 
+/// What is at a point that has no river data.
+public enum SeaAnswer: Equatable, Sendable {
+    /// Open sea, with its name when known ("North Atlantic Ocean").
+    case sea(name: String?)
+    case land
+    /// The lookup could not say.
+    case unknown
+}
+
+/// Says whether a point is at sea. The app answers with the system's place lookup.
+public protocol SeaLookup: Sendable {
+    func sea(at point: Coordinate) async -> SeaAnswer
+}
+
 /// Why a journey could not be shown, in terms a person can act on.
 public enum JourneyFailure: Error, Equatable, Sendable {
     /// The river data could not be reached.
     case offline
     /// The server answered, but not with the data.
     case server
-    /// There is no river data near the point: open sea, or a place not covered yet.
+    /// There is no river data near the point, and nothing says whether it is sea or land.
     case noRivers
+    /// The point is in the sea: the drop has nowhere further to go.
+    case atSea(name: String?)
+    /// The point is on land, but its rivers are not in the data yet.
+    case unmapped
     /// The data arrived but could not be read or followed.
     case badData
 
@@ -28,6 +46,8 @@ public enum JourneyFailure: Error, Equatable, Sendable {
         case .offline: "Can't reach the river data"
         case .server: "The river data isn't available"
         case .noRivers: "No rivers here"
+        case .atSea: "Already at sea"
+        case .unmapped: "No rivers mapped here yet"
         case .badData: "This journey can't be followed"
         }
     }
@@ -37,12 +57,25 @@ public enum JourneyFailure: Error, Equatable, Sendable {
         case .offline: "Check your connection and try again."
         case .server: "The server didn't send the data. Try again in a moment."
         case .noRivers: "This spot is at sea, or its rivers aren't mapped yet. Try a point on land."
+        case .atSea(let name):
+            "This drop landed in \(name.map(Self.withArticle) ?? "the sea"), where every journey ends. Try a point on land."
+        case .unmapped: "This is land, but its rivers aren't in the map data yet. Try another point."
         case .badData: "The river data for this spot couldn't be read. Try again, or try another point."
         }
     }
 
     /// True if trying the same point again could work.
-    public var canRetry: Bool { self != .noRivers }
+    public var canRetry: Bool {
+        switch self {
+        case .offline, .server, .badData: true
+        case .noRivers, .atSea, .unmapped: false
+        }
+    }
+
+    /// "the North Atlantic Ocean"; a name that brings its own article keeps it.
+    static func withArticle(_ name: String) -> String {
+        name.lowercased().hasPrefix("the ") ? "the " + name.dropFirst(4) : "the \(name)"
+    }
 }
 
 /// A journey with the traced path it was built from; stages index into `path`.
@@ -139,8 +172,12 @@ public final class JourneyModel {
     /// Counts drops, so a slow answer for an earlier drop never replaces a later one.
     private var generation = 0
 
-    public init(source: any ReachFileSource) {
+    private let seas: (any SeaLookup)?
+
+    /// `seas` is asked only when a point has no river data, to tell the sea from land that is not mapped.
+    public init(source: any ReachFileSource, seas: (any SeaLookup)? = nil) {
         tracer = RiverTracer(source: source)
+        self.seas = seas
     }
 
     /// Place the drop and start following it. Replaces any drop before it.
@@ -236,7 +273,15 @@ public final class JourneyModel {
         do {
             outcome = .loaded(try await Self.trace(origin, with: tracer))
         } catch {
-            outcome = .failed(origin, JourneyFailure(error))
+            var failure = JourneyFailure(error)
+            if failure == .noRivers, let seas {
+                switch await seas.sea(at: origin) {
+                case .sea(let name): failure = .atSea(name: name)
+                case .land: failure = .unmapped
+                case .unknown: break
+                }
+            }
+            outcome = .failed(origin, failure)
         }
         if mine == generation { state = outcome }
     }

@@ -143,7 +143,7 @@ private func waitUntilLoaded(_ model: JourneyModel) async throws {
     #expect(JourneyFailure(TraceError.reachNotFound(1)) == .badData)
     #expect(JourneyFailure(MissingReachFile(path: "trunk/1.bin")) == .badData)
     #expect(JourneyFailure(ReachFile.DecodeError.truncated) == .badData)
-    for failure in [JourneyFailure.offline, .server, .noRivers, .badData] {
+    for failure in [JourneyFailure.offline, .server, .noRivers, .badData, .atSea(name: nil), .atSea(name: "Arabian Sea"), .unmapped] {
         #expect(!failure.title.isEmpty)
         #expect(!failure.message.isEmpty)
     }
@@ -339,4 +339,57 @@ private func waitUntilLoaded(_ model: JourneyModel) async throws {
     model.undo()
     #expect(model.cursor?.index == 0)
     #expect(UndoOffer.lifetime >= .seconds(4))
+}
+
+private struct FixedSeas: SeaLookup {
+    let answer: SeaAnswer
+    func sea(at point: Coordinate) async -> SeaAnswer { answer }
+}
+
+@MainActor
+private func failure(atSeaPointWith answer: SeaAnswer?) async -> JourneyFailure? {
+    let source = CachedReachFileSource(fetcher: StubFetcher(), cacheRoot: temporaryCacheRoot())
+    let model = JourneyModel(source: source, seas: answer.map(FixedSeas.init))
+    await model.load(at: midAtlantic)
+    guard case .failed(_, let failure) = model.state else { return nil }
+    return failure
+}
+
+@MainActor
+@Test func aDropInTheSeaIsToldItIsAlreadyThere() async {
+    let named = await failure(atSeaPointWith: .sea(name: "North Atlantic Ocean"))
+    #expect(named == .atSea(name: "North Atlantic Ocean"))
+    #expect(named?.title == "Already at sea")
+    #expect(named?.message.contains("landed in the North Atlantic Ocean") == true)
+    #expect(named?.canRetry == false)
+    let unnamed = await failure(atSeaPointWith: .sea(name: nil))
+    #expect(unnamed?.message.contains("landed in the sea") == true)
+}
+
+@MainActor
+@Test func landWithoutDataIsSaidToBeUnmapped() async {
+    #expect(await failure(atSeaPointWith: .land) == .unmapped)
+    #expect(JourneyFailure.unmapped.canRetry == false)
+}
+
+@MainActor
+@Test func withoutAnAnswerTheMessageCoversBoth() async {
+    #expect(await failure(atSeaPointWith: .unknown) == .noRivers)
+    #expect(await failure(atSeaPointWith: nil) == .noRivers)
+}
+
+@Test func aSeaNameIsNotGivenTwoArticles() {
+    #expect(JourneyFailure.withArticle("Gulf of Mexico") == "the Gulf of Mexico")
+    #expect(JourneyFailure.withArticle("The Wash") == "the Wash")
+}
+
+@MainActor
+@Test func theSeaIsNotAskedAboutAPlaceWithRivers() async {
+    let source = CachedReachFileSource(fetcher: StubFetcher(), cacheRoot: temporaryCacheRoot())
+    let model = JourneyModel(source: source, seas: FixedSeas(answer: .sea(name: "Nowhere")))
+    await model.load(at: denver)
+    guard case .loaded = model.state else {
+        Issue.record("expected loaded, got \(model.state)")
+        return
+    }
 }
