@@ -24,6 +24,17 @@ struct GlobeView: View {
     @State private var visibleKm = GlobeView.wholeGlobeKm
     @State private var model = JourneyModel(source: DataConfig.makeSource())
 
+    /// How far the camera is from the ground, in metres; the fall starts from here.
+    @State private var cameraDistance = 30_000_000.0
+    /// Where the camera is diving to. Changing `fallCount` starts the dive.
+    @State private var fallTarget: Coordinate?
+    @State private var fallCount = 0
+    /// True from the tap until the camera has landed and the splash has played.
+    @State private var falling = false
+    @State private var splash: Coordinate?
+    @State private var fallTask: Task<Void, Never>?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         MapReader { proxy in
             Map(position: $position) {
@@ -48,6 +59,9 @@ struct GlobeView: View {
                     Annotation("", coordinate: probeDot.clLocation, anchor: .center) { TapProbeDot() }
                 }
 #endif
+                if let splash {
+                    Annotation("", coordinate: splash.clLocation, anchor: .center) { LandingRipple() }
+                }
                 if let drop = model.state.origin {
                     Marker("Raindrop", systemImage: "drop.fill", coordinate: drop.clLocation)
                         .tint(Color.accentColor)
@@ -59,8 +73,29 @@ struct GlobeView: View {
                 let span = context.region.span
                 let km = min(span.latitudeDelta, span.longitudeDelta) * 111
                 visibleKm = km.isFinite && km > 0 ? km : GlobeView.wholeGlobeKm
+                cameraDistance = context.camera.distance
+            }
+            .mapCameraKeyframeAnimator(trigger: fallCount) { camera in
+                // The dive: glide over the drop while gathering speed, then straight down.
+                let plan = Fall(fromDistance: camera.distance)
+                let target = fallTarget?.clLocation ?? camera.centerCoordinate
+                KeyframeTrack(\MapCamera.centerCoordinate) {
+                    CubicKeyframe(target, duration: plan.approach)
+                }
+                KeyframeTrack(\MapCamera.distance) {
+                    for piece in plan.keyframes {
+                        LinearKeyframe(piece.distance, duration: piece.duration)
+                    }
+                }
+                KeyframeTrack(\MapCamera.heading) {
+                    CubicKeyframe(0, duration: plan.approach)
+                }
+                KeyframeTrack(\MapCamera.pitch) {
+                    CubicKeyframe(0, duration: plan.approach)
+                }
             }
             .onTapGesture(coordinateSpace: .global) { point in
+                guard !falling else { return }
                 // The map's own conversion is off on the globe; the resolver corrects it.
                 taps.tapped(at: point) { aim in
                     proxy.convert(aim, from: .global).map(Coordinate.init)
@@ -80,6 +115,7 @@ struct GlobeView: View {
                 state: model.state,
                 retry: { model.retry() },
                 reset: {
+                    endFall()
                     withAnimation {
                         model.reset()
                         position = GlobeView.home
@@ -91,7 +127,8 @@ struct GlobeView: View {
             .animation(.default, value: panelKey)
         }
         .onChange(of: panelKey) {
-            if case .loaded(let traced) = model.state { showWhole(traced.line) }
+            // While the camera is still falling, the fall shows the path when it is over.
+            if !falling, case .loaded(let traced) = model.state { showWhole(traced.line) }
         }
     }
 
@@ -105,6 +142,34 @@ struct GlobeView: View {
 #endif
         guard let coordinate else { return }
         withAnimation { model.drop(at: coordinate) }
+        // With Reduce Motion on there is no dive; the camera just moves to the path when it is ready.
+        if !reduceMotion { fall(to: coordinate) }
+    }
+
+    /// Dive from where the camera is down to the drop, splash, then pull back to show the path.
+    private func fall(to drop: Coordinate) {
+        endFall()
+        let plan = Fall(fromDistance: cameraDistance)
+        falling = true
+        fallTarget = drop
+        fallCount += 1
+        fallTask = Task {
+            try? await Task.sleep(for: .seconds(plan.duration))
+            guard !Task.isCancelled else { return }
+            splash = drop
+            try? await Task.sleep(for: .seconds(LandingRipple.duration))
+            guard !Task.isCancelled else { return }
+            splash = nil
+            falling = false
+            if case .loaded(let traced) = model.state { showWhole(traced.line) }
+        }
+    }
+
+    private func endFall() {
+        fallTask?.cancel()
+        fallTask = nil
+        falling = false
+        splash = nil
     }
 
     /// Fly the camera to where the whole path is in view, with some room around it.
