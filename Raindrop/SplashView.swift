@@ -3,6 +3,7 @@ import SwiftUI
 /// Matches the launch screen colour, so launch → splash → globe has no flash.
 struct SplashView: View {
     @State private var pulse = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -23,7 +24,8 @@ struct SplashView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Raindrop is loading")
         .accessibilityIdentifier("splash")
-        .onAppear { pulse = true }
+        // The drop holds still for people who have asked for less motion.
+        .onAppear { pulse = !reduceMotion }
     }
 }
 

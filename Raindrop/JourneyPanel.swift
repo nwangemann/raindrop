@@ -6,6 +6,8 @@ struct JourneyPanel: View {
     let state: JourneyLoadState
     /// True for a moment after a tap that did not land on the Earth.
     var missedTap = false
+    /// Drops a raindrop in the middle of the map, for people who cannot tap a spot on it.
+    var dropAtCentre: () -> Void = {}
     /// The stage being shown, once a journey is loaded.
     var cursor: JourneyCursor?
     var nextStage: () -> Void = {}
@@ -24,6 +26,9 @@ struct JourneyPanel: View {
                 .padding(.vertical, 10)
                 .background(.regularMaterial, in: .capsule)
                 .accessibilityIdentifier(missedTap ? "hint-missed" : "hint")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint("Double tap to drop a raindrop in the middle of the map. Move the map to choose another place.")
+                .accessibilityAction { dropAtCentre() }
         case .loading(let origin):
             card {
                 ProgressView()
@@ -49,9 +54,9 @@ struct JourneyPanel: View {
         case .failed(_, let failure):
             card {
                 if case .atSea = failure {
-                    Image(systemName: "water.waves").foregroundStyle(.teal)
+                    Image(systemName: "water.waves").foregroundStyle(.teal).accessibilityHidden(true)
                 } else {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     Text(failure.title)
@@ -76,7 +81,7 @@ struct JourneyPanel: View {
     /// The journey in one line, for the moment before its first stage is shown.
     private func summary(_ journey: Journey) -> some View {
         card {
-            Image(systemName: "drop.fill").foregroundStyle(.tint)
+            Image(systemName: "drop.fill").foregroundStyle(.tint).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(journey.terminus.summary)
                     .font(.headline)

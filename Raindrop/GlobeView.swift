@@ -42,6 +42,9 @@ struct GlobeView: View {
     /// Set for a few seconds after a tap that was not on the Earth; the hint says so.
     @State private var missedTap: Task<Void, Never>?
     @State private var showMissedTap = false
+    /// The middle of the view; where a drop made without touching the map lands.
+    @State private var cameraCentre = GlobeView.start.camera.map { Coordinate($0.centerCoordinate) } ?? GlobeView.homeCentre
+    @State private var showingAbout = false
     @State private var mapReady = false
     /// Changes a few times a second until the map is ready. The mark's position only reaches
     /// SwiftUI on a view update, and nothing else updates this view while the splash is up.
@@ -110,6 +113,7 @@ struct GlobeView: View {
                 let km = min(span.latitudeDelta, span.longitudeDelta) * 111
                 visibleKm = km.isFinite && km > 0 ? km : GlobeView.wholeGlobeKm
                 cameraDistance = context.camera.distance
+                cameraCentre = Coordinate(context.camera.centerCoordinate)
             }
             .mapCameraKeyframeAnimator(trigger: fallCount) { camera in
                 // The dive: glide over the drop while gathering speed, then straight down.
@@ -152,6 +156,17 @@ struct GlobeView: View {
                 readyTick += 1
             }
         }
+        .overlay(alignment: .topTrailing) {
+            Button("About Raindrop", systemImage: "info.circle") { showingAbout = true }
+                .labelStyle(.iconOnly)
+                .font(.title3)
+                .padding(10)
+                .background(.regularMaterial, in: .circle)
+                .padding(.trailing, 12)
+                .padding(.top, 4)
+                .accessibilityIdentifier("about-open")
+        }
+        .sheet(isPresented: $showingAbout) { AboutView() }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
                 // Restart and Reset can be taken back for a few seconds; a tap on the map is still a new drop.
@@ -166,6 +181,8 @@ struct GlobeView: View {
                 JourneyPanel(
                     state: model.state,
                     missedTap: showMissedTap,
+                    // For anyone who cannot aim a tap at the map, VoiceOver users first of all.
+                    dropAtCentre: { dropped(at: cameraCentre) },
                     cursor: model.cursor,
                     nextStage: { model.nextStage() },
                     previousStage: { model.previousStage() },
@@ -174,7 +191,7 @@ struct GlobeView: View {
                     retry: { model.retry() },
                     reset: {
                         endFall()
-                        withAnimation {
+                        withAnimation(reduceMotion ? nil : .default) {
                             model.reset()
                             position = GlobeView.home
                         }
@@ -183,6 +200,8 @@ struct GlobeView: View {
             }
             .padding(.horizontal)
             .padding(.bottom, 8)
+            // Text grows with the system setting up to here; beyond it the card would hide the map.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .animation(.default, value: panelKey)
             .animation(.default, value: model.undoOffer)
         }
@@ -251,7 +270,8 @@ struct GlobeView: View {
             center: box.center.clLocation,
             span: MKCoordinateSpan(latitudeDelta: box.latitudeSpan, longitudeDelta: box.longitudeSpan)
         )
-        withAnimation(.easeInOut(duration: 1.2)) { position = .region(region) }
+        // With Reduce Motion on the camera cuts to the stage instead of flying.
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 1.2)) { position = .region(region) }
     }
 
     /// A stretch of the line, as detailed as what is in view needs.

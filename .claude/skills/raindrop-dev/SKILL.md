@@ -50,6 +50,7 @@ The splash covers the globe until the map has drawn (about 1.1 s with its fade, 
 - A debug start camera (`-startDistance`, `-tapProbeDistance`) must keep the tap mark in view at launch: the splash waits for the mark's first drawing, and falls back to its 4 s limit without it.
 - A negative launch argument value is read as the next key: `-startLongitude -111.89` is ignored. Store it instead (`xcrun simctl spawn <device> defaults write app.raindrop.Raindrop startLongitude -float -111.89`) and delete it afterwards (`defaults delete`). Salt Lake City (40.76, -111.89) gives an inland ending.
 - From the home camera: a tap at (330,120) is sky, (200,420) is the North Atlantic, (110,590) is Brazil (land without data).
+- Large text: `xcrun simctl ui <device> content_size accessibility-extra-large`, relaunch, look, then set it back with `content_size large`. The about button is at (366,88).
 - The Write tool refuses a file changed by a shell command since it was last read; a refused write leaves the old file in place, so check the build output before trusting a simulator run.
 
 ## UI tests

@@ -15,33 +15,29 @@ struct StageSheet: View {
     /// Which way the last step went, so the new stage slides in from that side.
     @State private var forward = true
     @State private var showingDirections = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 12) {
-                if let stage = cursor.current {
-                    stageText(stage)
-                        .id(stage.id)
-                        .transition(.push(from: forward ? .trailing : .leading))
+            // At the largest text sizes the name gets the full width, with the buttons on a row above it.
+            if typeSize.isAccessibilitySize {
+                HStack(spacing: 12) {
+                    Spacer()
+                    restartAndReset
                 }
-                Spacer(minLength: 8)
-                // Always there; greyed at the first stage, where there is nothing to go back to.
-                Button("Restart", systemImage: "backward.end.fill") {
-                    forward = false
-                    withAnimation(.snappy) { restart() }
+                currentStage
+            } else {
+                HStack(alignment: .top, spacing: 12) {
+                    currentStage
+                    Spacer(minLength: 8)
+                    restartAndReset
                 }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.bordered)
-                .disabled(!cursor.canGoBack)
-                .accessibilityIdentifier("restart")
-                Button("Reset", systemImage: "xmark", action: reset)
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("reset")
             }
             StageProgressBar(before: cursor.shareBefore, current: cursor.shareOfCurrent)
             HStack {
                 Button("Previous", systemImage: "chevron.left") { step(forward: false) }
+                    .labelStyle(StepLabelStyle(iconOnly: typeSize.isAccessibilitySize, trailing: false))
                     .disabled(!cursor.canGoBack)
                     .accessibilityIdentifier("stage-previous")
                 Spacer()
@@ -51,7 +47,7 @@ struct StageSheet: View {
                     .accessibilityIdentifier("stage-position")
                 Spacer()
                 Button("Next", systemImage: "chevron.right") { step(forward: true) }
-                    .labelStyle(TrailingIconLabelStyle())
+                    .labelStyle(StepLabelStyle(iconOnly: typeSize.isAccessibilitySize, trailing: true))
                     .disabled(!cursor.canGoForward)
                     .accessibilityIdentifier("stage-next")
             }
@@ -106,11 +102,36 @@ struct StageSheet: View {
         .accessibilityIdentifier("stage-sheet")
     }
 
+    @ViewBuilder private var currentStage: some View {
+        if let stage = cursor.current {
+            stageText(stage)
+                .id(stage.id)
+                .transition(reduceMotion ? .opacity : .push(from: forward ? .trailing : .leading))
+        }
+    }
+
+    @ViewBuilder private var restartAndReset: some View {
+        // Always there; greyed at the first stage, where there is nothing to go back to.
+        Button("Restart", systemImage: "backward.end.fill") {
+            forward = false
+            withAnimation(.snappy) { restart() }
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.bordered)
+        .disabled(!cursor.canGoBack)
+        .accessibilityIdentifier("restart")
+        Button("Reset", systemImage: "xmark", action: reset)
+            .labelStyle(.iconOnly)
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("reset")
+    }
+
     private func stageText(_ stage: Stage) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: stage.kind == .overland ? "drop.fill" : "water.waves")
                 .foregroundStyle(.tint)
                 .frame(width: 24)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(stage.title)
                     .font(.headline)
@@ -156,11 +177,23 @@ private struct StageProgressBar: View {
     }
 }
 
-private struct TrailingIconLabelStyle: LabelStyle {
+/// The label of a step button: the word with its arrow on the outer side, or the arrow alone
+/// when the text is too large for two words and a count to share a row.
+private struct StepLabelStyle: LabelStyle {
+    let iconOnly: Bool
+    let trailing: Bool
+
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 6) {
-            configuration.title
-            configuration.icon
+            if iconOnly {
+                configuration.icon
+            } else if trailing {
+                configuration.title
+                configuration.icon
+            } else {
+                configuration.icon
+                configuration.title
+            }
         }
     }
 }
