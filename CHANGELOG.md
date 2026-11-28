@@ -28,3 +28,4 @@
 - App: one designed look. Always dark, night-tinted glass cards, a water blue for the journey and a sea green for its end, rounded type, icon tiles and three button styles (`docs/design.md`).
 - App: an icon — a raindrop falling to the Earth at night and the river it becomes — drawn in code by `scripts/make-icon.swift`; the splash shows the same drop.
 - README: a demo recording and screenshots of the main screens (`docs/media/`).
+- Docs: the README and the other documents brought in line with the app as it is: what works, what is missing, known limits, and how to build the data.

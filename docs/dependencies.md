@@ -2,7 +2,7 @@
 
 ## App
 
-None beyond Apple frameworks: SwiftUI, MapKit.
+None beyond Apple frameworks: SwiftUI, MapKit, and Core Location for one thing only, naming the sea at a point (no location permission is asked for or used).
 
 ## Core
 

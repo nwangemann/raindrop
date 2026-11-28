@@ -1,8 +1,8 @@
 # Architecture
 
-Raindrop has three parts. This page marks what is built and what is planned.
+Raindrop has three parts: the app, a core package with all the logic, and an offline data pipeline. Everything described here is built unless it says otherwise; what is still missing is listed at the end.
 
-## 1. App (`Raindrop/`) — started
+## 1. App (`Raindrop/`)
 
 SwiftUI, MapKit, Swift 6 language mode. No third-party dependencies.
 
@@ -26,7 +26,7 @@ The Xcode project uses a file-system-synchronized group for `Raindrop/`, so new 
 
 A UI test target drives the built app in the simulator through the accessibility identifiers the views carry. `JourneyFlowUITests` drops near Denver, checks the journey ends in the Gulf of Mexico, steps forward to the last stage and back to the first, jumps to a stage from the directions, and checks Restart, Reset and both Undos, including that the offer goes away by itself. A second test presses Next while the camera is still falling and checks the stage is kept after the landing. In debug builds the launch argument `-startDistance <metres>` (with optional `-startLatitude`, `-startLongitude`) starts the camera close over a place, so a tap at the middle of the screen is a known drop. The tests follow real data, so they run from `scripts/ui-test.sh`, which makes sure the data server is up, and are not part of `scripts/check.sh`; that script only builds them. The folder is a file-system-synchronized group like `Raindrop/`.
 
-## 2. Core (`RaindropCore/`) — started
+## 2. Core (`RaindropCore/`)
 
 A local Swift package holding everything that is not UI. It imports neither SwiftUI nor MapKit, so it is tested on the host with `swift test`, without a simulator.
 
@@ -53,11 +53,18 @@ Known limit: a cached file is trusted for as long as the format version stands. 
 
 Stages are tested on two real journeys (Denver to the Mississippi's mouth in five rivers; Aspen down the Colorado through Lakes Powell, Mead, Mohave and Havasu) and on small made-up paths.
 
-## 3. Data pipeline (`pipeline/`) and hosting — started
+## 3. Data pipeline (`pipeline/`)
 
 Python with numpy only. So far: a GeoPackage reader (`gpkg.py`), the reach graph with snapping and downstream tracing (`network.py`), and polyline simplification and compact encoding (`encode.py`). Tracing is verified on the Mississippi region against known journeys (for example Denver to the Gulf of Mexico: 864 reaches, 4,153 km).
 
 The published layout is one-degree tiles for the reaches near a point plus one trunk file of large rivers per region; see [ADR 3](adr/0003-data-file-layout.md). The writers and a reference tracer that reads only the published files are in `container.py` and `tiles.py`; `build_region.py` builds one region into a folder shared by all regions, merging the tiles on a region boundary; such a tile records each reach's region so the tracer knows which trunk continues it. Reaches that run through a lake, and networks that end in one, are found from the region's lakes file (`lakes.py`) and stored with each reach. River names are matched onto reaches from Natural Earth lines and GeoNames points (`names.py`, with readers in `shapefile.py` and `geonames.py`; `build_names.py` reports coverage for a region; see [ADR 4](adr/0004-river-names.md)); they are not written into the data files yet. The global build and hosting are not built yet; for development the app reads the files from a local static server (`scripts/serve-data.sh`). Sources are in [data-sources.md](data-sources.md).
+
+## Not built yet
+
+- **The rest of the world.** The pipeline has been run for two regions (the Mississippi basin; the Colorado River with the Great Basin). Building every region, and checking that no river crosses from one region into another, is still to do.
+- **Hosting.** The data files are static and need only a file server; none is set up. In development `scripts/serve-data.sh` serves them from `pipeline/out/`.
+- **Refreshing cached files.** A file the app has cached is never fetched again within one format version. That is right while the files do not change, and needs a decision once they are hosted.
+- **A journey across the 180th meridian** is not handled in the line or the fall.
 
 ## Rules
 

@@ -12,15 +12,36 @@ Tap any point on Earth and follow a raindrop from where it lands to where it end
 
 Recorded in the iOS Simulator, with the river data served from the same machine.
 
-An educational iOS app for curious adults. Status: **early**. Tap the globe and you fall with the raindrop to the spot where it lands, while the app fetches the river data for that spot, follows the water and draws the path. A card then walks you through the journey stage by stage (each stream, river, lake and reservoir by name, with its length), with Next and Previous buttons or a swipe; the camera flies to each stage and the map shows how far along you are. Data exists for two regions so far (the Mississippi basin, and the Colorado River with the Great Basin) and is served from your own machine. The same journey can be read as a list of directions ("Joins the Canadian River after 48 km"); tapping a line jumps to that stage. Restart goes back to the first stage and Reset clears the journey and returns to the globe; either can be taken back with Undo for a few seconds.
+An educational iOS app for curious adults.
 
-## How it works (planned)
+- **Tap anywhere on the globe.** The tap is corrected so the drop lands under your finger, even at the edge of the Earth.
+- **Fall with the drop.** The camera dives from wherever you are to the spot where it lands, while the river data for that spot loads.
+- **Follow the water.** A card walks through the journey stage by stage (each stream, river, lake and reservoir by name, with its length), with Next and Previous or a swipe; the camera flies to each stage and the line shows how far along you are.
+- **Read it as directions.** "Joins the Missouri River after 1,146 km". Tapping a line jumps to that stage.
+- **Endings and edges have their own words.** The sea by name, a lake with no outlet, a drop that is already at sea, land that is not mapped yet, a tap that missed the Earth.
+- **Start over.** Restart goes back to the first stage and Reset returns to the globe; either can be taken back with Undo for a few seconds.
+
+## Status
+
+A working demo, not a release. Everything above works in the iOS Simulator and is covered by unit tests, data tests and UI tests.
+
+What is not there yet:
+
+- **The whole world.** River data is built for two regions: the Mississippi basin, and the Colorado River with the Great Basin. Elsewhere the app says the rivers are not mapped yet.
+- **Hosting.** The data files are served from your own machine during development; nothing is online.
+- **A real phone.** Nothing has been run or measured on a device, and VoiceOver has not been tried by ear.
+
+Known limits: the first stretch from the drop to the nearest stream is a straight line; canals, dams and diversions are not in the river model; many small streams have no name and are described by the water they lead to; a tap at the very edge of the globe may be refused.
+
+## How it works
 
 1. An offline data pipeline turns a global river network into small tiles plus a trunk file of large rivers per region. Every river segment knows the segment it flows into.
 2. Those files are served as static assets. There is no backend.
 3. The app finds the segment nearest the tapped point and follows the chain downstream, grouping segments into named stages.
 
-See [docs/architecture.md](docs/architecture.md) and [docs/data-sources.md](docs/data-sources.md).
+4. Everything the app needs to decide (tracing, stages, wording, timing of the fall) lives in a package that is tested without a simulator.
+
+See [docs/architecture.md](docs/architecture.md), [docs/data-sources.md](docs/data-sources.md), [docs/design.md](docs/design.md), [docs/performance.md](docs/performance.md) and the decisions in [docs/adr/](docs/adr/). How it was built is in [docs/ai-workflow.md](docs/ai-workflow.md); what changed is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Requirements
 
@@ -31,7 +52,18 @@ No third-party dependencies.
 
 ## Run
 
-The river data is not hosted yet. Build it with the pipeline (see `pipeline/`), then serve it to the simulator:
+The river data is not hosted yet, so build one region first. This needs Python 3.9 or later and about 2 GB of disk; the download runs at about 1 MB a second.
+
+```sh
+python3 -m venv pipeline/.venv
+pipeline/.venv/bin/pip install -r pipeline/requirements.txt
+mkdir -p pipeline/data/geoglows
+curl -o pipeline/data/geoglows/streams_714.gpkg \
+  "https://geoglows-v2.s3.us-west-2.amazonaws.com/hydrography/vpu=714/streams_714.gpkg"
+cd pipeline && .venv/bin/python build_region.py data/geoglows/streams_714.gpkg 714 out && cd ..
+```
+
+That builds the Mississippi basin (region 714) without names or lakes. Lakes are marked when `lakes_714.gpkg` from the same folder of the bucket is beside the streams file. River, lake and sea names are added when the Natural Earth and GeoNames files listed in [docs/data-sources.md](docs/data-sources.md) are in `pipeline/data/`. Then serve the data to the simulator:
 
 ```sh
 ./scripts/serve-data.sh
