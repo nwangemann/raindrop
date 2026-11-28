@@ -38,6 +38,7 @@ struct StageSheet: View {
             HStack {
                 Button("Previous", systemImage: "chevron.left") { step(forward: false) }
                     .labelStyle(StepLabelStyle(iconOnly: typeSize.isAccessibilitySize, trailing: false))
+                    .buttonStyle(StepButtonStyle())
                     .disabled(!cursor.canGoBack)
                     .accessibilityIdentifier("stage-previous")
                 Spacer()
@@ -48,15 +49,20 @@ struct StageSheet: View {
                 Spacer()
                 Button("Next", systemImage: "chevron.right") { step(forward: true) }
                     .labelStyle(StepLabelStyle(iconOnly: typeSize.isAccessibilitySize, trailing: true))
+                    .buttonStyle(StepButtonStyle(prominent: true))
                     .disabled(!cursor.canGoForward)
                     .accessibilityIdentifier("stage-next")
             }
-            .buttonStyle(.bordered)
+            Divider().overlay(.white.opacity(0.12))
             // How the journey ends; tapping it opens the whole journey as directions.
             Button {
                 showingDirections = true
             } label: {
-                HStack(spacing: 8) {
+                HStack(spacing: 10) {
+                    Image(systemName: "flag.checkered")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.sea)
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(cursor.journey.terminus.summary)
                             .font(.footnote.weight(.semibold))
@@ -71,7 +77,10 @@ struct StageSheet: View {
                     Spacer(minLength: 8)
                     Label("Directions", systemImage: "list.bullet")
                         .labelStyle(.iconOnly)
-                        .foregroundStyle(.tint)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .frame(minWidth: 36, minHeight: 36)
+                        .background(.white.opacity(0.14), in: .circle)
                 }
                 .contentShape(.rect)
             }
@@ -85,10 +94,9 @@ struct StageSheet: View {
             }
             .presentationDetents([.medium, .large])
         }
-        .padding(12)
-        .background(.regularMaterial, in: .rect(cornerRadius: 16))
-        .clipShape(.rect(cornerRadius: 16))
-        .contentShape(.rect(cornerRadius: 16))
+        .glassCard()
+        .clipShape(.rect(cornerRadius: Theme.cardRadius, style: .continuous))
+        .contentShape(.rect(cornerRadius: Theme.cardRadius, style: .continuous))
         // A sideways swipe anywhere on the card steps like the buttons do.
         .gesture(
             DragGesture(minimumDistance: 24).onEnded { drag in
@@ -116,25 +124,21 @@ struct StageSheet: View {
             forward = false
             withAnimation(.snappy) { restart() }
         }
-        .labelStyle(.iconOnly)
-        .buttonStyle(.bordered)
+        .buttonStyle(GlassIconButtonStyle())
         .disabled(!cursor.canGoBack)
         .accessibilityIdentifier("restart")
         Button("Reset", systemImage: "xmark", action: reset)
-            .labelStyle(.iconOnly)
-            .buttonStyle(.bordered)
+            .buttonStyle(GlassIconButtonStyle())
             .accessibilityIdentifier("reset")
     }
 
     private func stageText(_ stage: Stage) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: stage.kind == .overland ? "drop.fill" : "water.waves")
-                .foregroundStyle(.tint)
-                .frame(width: 24)
-                .accessibilityHidden(true)
+            IconBadge(symbol: stage.kind.symbol)
             VStack(alignment: .leading, spacing: 2) {
                 Text(stage.title)
-                    .font(.headline)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.white)
                     .accessibilityIdentifier("stage-title")
                 Text(stage.detailText())
                     .font(.subheadline)
@@ -164,7 +168,7 @@ private struct StageProgressBar: View {
             let currentWidth = max(width * current, 6)
             let beforeWidth = min(width * before, width - currentWidth)
             ZStack(alignment: .leading) {
-                Capsule().fill(.tint.opacity(0.18))
+                Capsule().fill(.white.opacity(0.14))
                 Capsule().fill(.tint.opacity(0.45)).frame(width: beforeWidth + currentWidth)
                 Capsule().fill(.tint).frame(width: currentWidth).offset(x: beforeWidth)
             }

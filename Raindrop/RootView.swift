@@ -18,6 +18,11 @@ struct RootView: View {
                     .zIndex(1)
             }
         }
+        // One rounded face throughout: friendlier than the default, and close to the shape of a drop.
+        .fontDesign(.rounded)
+        // The app lives in the night sky around the globe, whatever the system setting.
+        .preferredColorScheme(.dark)
+        .tint(Theme.water)
         .task {
             // Whatever the map does, the splash goes at the gate's latest time.
             await dismiss(after: gate.dismissAt)

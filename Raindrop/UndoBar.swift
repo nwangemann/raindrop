@@ -12,14 +12,13 @@ struct UndoBar: View {
         HStack(spacing: 12) {
             Text(offer.message)
                 .font(.callout)
+                .foregroundStyle(.white)
                 .accessibilityIdentifier("undo-message")
             Button("Undo", systemImage: "arrow.uturn.backward", action: undo)
                 .font(.callout.weight(.semibold))
                 .accessibilityIdentifier("undo")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(.regularMaterial, in: .capsule)
+        .glassCapsule()
         // A container of its own, so the identifier does not replace those of the views inside.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("undo-bar")

@@ -79,7 +79,7 @@ struct GlobeView: View {
                     }
                     if let end = traced.line.points.last {
                         Marker(traced.journey.terminus.label, systemImage: "water.waves", coordinate: end.clLocation)
-                            .tint(.teal)
+                            .tint(Theme.sea)
                     }
                 }
                 // Invisible; the tap resolver reads where the map draws it.
@@ -161,11 +161,10 @@ struct GlobeView: View {
             }
         }
         .overlay(alignment: .topTrailing) {
-            Button("About Raindrop", systemImage: "info.circle") { showingAbout = true }
-                .labelStyle(.iconOnly)
-                .font(.title3)
-                .padding(10)
-                .background(.regularMaterial, in: .circle)
+            Button("About Raindrop", systemImage: "info") { showingAbout = true }
+                .buttonStyle(GlassIconButtonStyle())
+                .glass(in: Circle())
+                .mapChrome()
                 .padding(.trailing, 12)
                 .padding(.top, 4)
                 .accessibilityIdentifier("about-open")
@@ -206,6 +205,7 @@ struct GlobeView: View {
             .padding(.bottom, 8)
             // Text grows with the system setting up to here; beyond it the card would hide the map.
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .mapChrome()
             .animation(.default, value: panelKey)
             .animation(.default, value: model.undoOffer)
         }

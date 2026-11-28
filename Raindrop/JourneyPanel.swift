@@ -20,11 +20,17 @@ struct JourneyPanel: View {
     var body: some View {
         switch state {
         case .idle:
-            Text(missedTap ? "That tap missed the Earth. Tap on the globe." : "Tap anywhere to drop a raindrop")
-                .font(.callout)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .background(.regularMaterial, in: .capsule)
+            HStack(spacing: 8) {
+                Image(systemName: missedTap ? "hand.tap" : "drop.fill")
+                    .foregroundStyle(missedTap ? Theme.warning : Theme.water)
+                    .accessibilityHidden(true)
+                Text(missedTap ? "That tap missed the Earth. Tap on the globe." : "Tap anywhere to drop a raindrop")
+            }
+            .font(.callout.weight(.medium))
+            .foregroundStyle(.white)
+            .glassCapsule()
+            // One element with the words as its label, so the identifier and the action sit on it.
+            .accessibilityElement(children: .combine)
                 .accessibilityIdentifier(missedTap ? "hint-missed" : "hint")
                 .accessibilityAddTraits(.isButton)
                 .accessibilityHint("Double tap to drop a raindrop in the middle of the map. Move the map to choose another place.")
@@ -32,6 +38,8 @@ struct JourneyPanel: View {
         case .loading(let origin):
             card {
                 ProgressView()
+                    .tint(Theme.water)
+                    .frame(width: 34, height: 34)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Following the water…").font(.headline)
                     Text(origin.formatted)
@@ -54,9 +62,9 @@ struct JourneyPanel: View {
         case .failed(_, let failure):
             card {
                 if case .atSea = failure {
-                    Image(systemName: "water.waves").foregroundStyle(.teal).accessibilityHidden(true)
+                    IconBadge(symbol: "water.waves", colour: Theme.sea)
                 } else {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
+                    IconBadge(symbol: "exclamationmark.triangle.fill", colour: Theme.warning)
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     Text(failure.title)
@@ -67,7 +75,8 @@ struct JourneyPanel: View {
                         .foregroundStyle(.secondary)
                     if failure.canRetry {
                         Button("Try again", systemImage: "arrow.clockwise", action: retry)
-                            .buttonStyle(.bordered)
+                            .buttonStyle(StepButtonStyle(prominent: true))
+                            .padding(.top, 4)
                             .accessibilityIdentifier("retry")
                     }
                 }
@@ -81,7 +90,7 @@ struct JourneyPanel: View {
     /// The journey in one line, for the moment before its first stage is shown.
     private func summary(_ journey: Journey) -> some View {
         card {
-            Image(systemName: "drop.fill").foregroundStyle(.tint).accessibilityHidden(true)
+            IconBadge(symbol: "drop.fill")
             VStack(alignment: .leading, spacing: 2) {
                 Text(journey.terminus.summary)
                     .font(.headline)
@@ -102,12 +111,10 @@ struct JourneyPanel: View {
             content()
             Spacer(minLength: 8)
             Button("Reset", systemImage: "xmark", action: reset)
-                .labelStyle(.iconOnly)
-                .buttonStyle(.bordered)
+                .buttonStyle(GlassIconButtonStyle())
                 .accessibilityIdentifier("reset")
         }
-        .padding(12)
-        .background(.regularMaterial, in: .rect(cornerRadius: 16))
+        .glassCard()
     }
 
     /// "5 stages · 4,153 km"

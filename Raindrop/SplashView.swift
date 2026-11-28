@@ -8,6 +8,9 @@ struct SplashView: View {
     var body: some View {
         ZStack {
             Color.splashBackground.ignoresSafeArea()
+            // A faint glow behind the drop, so the splash is not a flat field.
+            RadialGradient(colors: [Theme.water.opacity(0.22), .clear], center: .center, startRadius: 0, endRadius: 260)
+                .ignoresSafeArea()
 
             VStack(spacing: 16) {
                 Image(systemName: "drop.fill")

@@ -25,3 +25,4 @@
 - App: an about screen with what to keep in mind and credits for GEOGLOWS, GeoNames, Natural Earth and Apple Maps. Accessibility: a VoiceOver action to drop in the middle of the map, Reduce Motion honoured throughout, and a stage card that holds together at the largest text sizes.
 - Performance: budgets measured in the simulator and recorded in `docs/performance.md`. Launch, journey loading and app size are within budget; memory over a long journey is not yet.
 - Performance: the memory over budget is the map's own imagery cache, which levels off after two journeys; the budget is restated as no growth between journeys. Debug builds can run a scripted tour for measuring.
+- App: one designed look. Always dark, night-tinted glass cards, a water blue for the journey and a sea green for its end, rounded type, icon tiles and three button styles (`docs/design.md`).

@@ -43,9 +43,10 @@ struct DirectionsList: View {
 
     private func row(_ line: Direction) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: line.isEnding ? "flag.checkered" : line.id == 0 ? "drop.fill" : "arrow.turn.down.right")
-                .foregroundStyle(.tint)
-                .frame(width: 24)
+            IconBadge(
+                symbol: line.isEnding ? "flag.checkered" : line.id == 0 ? "drop.fill" : "arrow.turn.down.right",
+                colour: line.isEnding ? Theme.sea : Theme.water
+            )
             VStack(alignment: .leading, spacing: 2) {
                 Text(line.title)
                     .font(.body.weight(isCurrent(line) ? .semibold : .regular))
