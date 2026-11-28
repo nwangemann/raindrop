@@ -222,3 +222,121 @@ private func waitUntilLoaded(_ model: JourneyModel) async throws {
     model.showStage(try #require(directions.last).stageIndex)
     #expect(model.cursor?.canGoForward == false)
 }
+
+@MainActor
+@Test func restartOffersAnUndoBackToTheStageItLeft() async throws {
+    let model = makeModel(StubFetcher())
+    await model.load(at: denver)
+    // At the first stage there is nothing to restart, so nothing to undo.
+    #expect(!model.canRestart)
+    model.restartJourney()
+    #expect(model.undoOffer == nil)
+
+    model.showStage(3)
+    #expect(model.canRestart)
+    model.restartJourney()
+    #expect(model.cursor?.index == 0)
+    #expect(model.undoOffer?.action == .restart)
+    #expect(model.undoOffer?.message == "Back at the start")
+
+    model.undo()
+    #expect(model.cursor?.index == 3)
+    #expect(model.undoOffer == nil)
+    // A second undo has nothing left to take back.
+    model.undo()
+    #expect(model.cursor?.index == 3)
+}
+
+@MainActor
+@Test func resetOffersAnUndoThatBringsTheJourneyBackAtItsStage() async throws {
+    let model = makeModel(StubFetcher())
+    await model.load(at: denver)
+    model.showStage(2)
+    let title = try #require(model.cursor?.current?.title)
+
+    model.reset()
+    #expect(model.cursor == nil)
+    #expect(model.state.origin == nil)
+    #expect(model.undoOffer?.action == .reset)
+    #expect(model.undoOffer?.message == "Journey cleared")
+
+    model.undo()
+    guard case .loaded(let traced) = model.state else {
+        Issue.record("expected the journey back, got \(model.state)")
+        return
+    }
+    #expect(traced.journey.origin == denver)
+    #expect(model.cursor?.index == 2)
+    #expect(model.cursor?.current?.title == title)
+    #expect(model.focus?.current != nil)
+    #expect(model.undoOffer == nil)
+}
+
+@MainActor
+@Test func resetWithNoJourneyOffersNothing() async {
+    let model = makeModel(StubFetcher())
+    model.reset()
+    #expect(model.undoOffer == nil)
+    await model.load(at: midAtlantic)
+    model.reset()
+    #expect(model.undoOffer == nil)
+    model.undo()
+    guard case .idle = model.state else {
+        Issue.record("expected idle, got \(model.state)")
+        return
+    }
+}
+
+@MainActor
+@Test func anyOtherActionWithdrawsTheUndoOffer() async throws {
+    let model = makeModel(StubFetcher())
+    await model.load(at: denver)
+
+    model.showStage(3)
+    model.restartJourney()
+    model.nextStage()
+    #expect(model.undoOffer == nil)
+    model.undo()
+    #expect(model.cursor?.index == 1)
+
+    model.restartJourney()
+    model.showStage(4)
+    #expect(model.undoOffer == nil)
+
+    model.restartJourney()
+    model.previousStage()
+    #expect(model.undoOffer == nil)
+
+    // A new drop after Reset replaces the cleared journey for good.
+    model.reset()
+    #expect(model.undoOffer != nil)
+    await model.load(at: midAtlantic)
+    #expect(model.undoOffer == nil)
+    model.undo()
+    guard case .failed = model.state else {
+        Issue.record("expected the new drop's state, got \(model.state)")
+        return
+    }
+}
+
+@MainActor
+@Test func anUndoOfferTimesOutOnlyByItsOwnId() async throws {
+    let model = makeModel(StubFetcher())
+    await model.load(at: denver)
+    model.showStage(3)
+    model.restartJourney()
+    let first = try #require(model.undoOffer)
+    model.undo()
+    model.restartJourney()
+    let second = try #require(model.undoOffer)
+    #expect(second.id != first.id)
+
+    // The first offer's timer fires late: the second offer stays.
+    model.dismissUndo(first.id)
+    #expect(model.undoOffer == second)
+    model.dismissUndo(second.id)
+    #expect(model.undoOffer == nil)
+    model.undo()
+    #expect(model.cursor?.index == 0)
+    #expect(UndoOffer.lifetime >= .seconds(4))
+}

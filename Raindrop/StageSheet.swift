@@ -8,6 +8,8 @@ struct StageSheet: View {
     let previous: () -> Void
     /// Go straight to the stage at an index.
     let show: (Int) -> Void
+    /// Back to the first stage of the same journey.
+    let restart: () -> Void
     let reset: () -> Void
 
     /// Which way the last step went, so the new stage slides in from that side.
@@ -23,7 +25,16 @@ struct StageSheet: View {
                         .transition(.push(from: forward ? .trailing : .leading))
                 }
                 Spacer(minLength: 8)
-                Button("Reset", systemImage: "arrow.counterclockwise", action: reset)
+                // Always there; greyed at the first stage, where there is nothing to go back to.
+                Button("Restart", systemImage: "backward.end.fill") {
+                    forward = false
+                    withAnimation(.snappy) { restart() }
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.bordered)
+                .disabled(!cursor.canGoBack)
+                .accessibilityIdentifier("restart")
+                Button("Reset", systemImage: "xmark", action: reset)
                     .labelStyle(.iconOnly)
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("reset")
@@ -162,6 +173,6 @@ private struct TrailingIconLabelStyle: LabelStyle {
         ],
         terminus: .ocean(name: "Gulf of Mexico")
     )
-    StageSheet(cursor: JourneyCursor(journey: journey), next: {}, previous: {}, show: { _ in }, reset: {})
+    StageSheet(cursor: JourneyCursor(journey: journey), next: {}, previous: {}, show: { _ in }, restart: {}, reset: {})
         .padding()
 }

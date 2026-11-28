@@ -128,24 +128,37 @@ struct GlobeView: View {
         }
         .accessibilityIdentifier("globe")
         .safeAreaInset(edge: .bottom) {
-            JourneyPanel(
-                state: model.state,
-                cursor: model.cursor,
-                nextStage: { model.nextStage() },
-                previousStage: { model.previousStage() },
-                showStage: { model.showStage($0) },
-                retry: { model.retry() },
-                reset: {
-                    endFall()
-                    withAnimation {
-                        model.reset()
-                        position = GlobeView.home
+            VStack(spacing: 8) {
+                // Restart and Reset can be taken back for a few seconds; a tap on the map is still a new drop.
+                if let offer = model.undoOffer {
+                    UndoBar(offer: offer) {
+                        withAnimation { model.undo() }
+                    } expire: {
+                        model.dismissUndo(offer.id)
                     }
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
                 }
-            )
+                JourneyPanel(
+                    state: model.state,
+                    cursor: model.cursor,
+                    nextStage: { model.nextStage() },
+                    previousStage: { model.previousStage() },
+                    showStage: { model.showStage($0) },
+                    restart: { model.restartJourney() },
+                    retry: { model.retry() },
+                    reset: {
+                        endFall()
+                        withAnimation {
+                            model.reset()
+                            position = GlobeView.home
+                        }
+                    }
+                )
+            }
             .padding(.horizontal)
             .padding(.bottom, 8)
             .animation(.default, value: panelKey)
+            .animation(.default, value: model.undoOffer)
         }
         .onChange(of: model.cursor?.index) {
             // A journey has loaded or the stage has changed. While the camera is still falling,

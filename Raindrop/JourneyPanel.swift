@@ -9,6 +9,7 @@ struct JourneyPanel: View {
     var nextStage: () -> Void = {}
     var previousStage: () -> Void = {}
     var showStage: (Int) -> Void = { _ in }
+    var restart: () -> Void = {}
     let retry: () -> Void
     let reset: () -> Void
 
@@ -35,7 +36,9 @@ struct JourneyPanel: View {
             .accessibilityIdentifier("journey-loading")
         case .loaded(let traced):
             if let cursor {
-                StageSheet(cursor: cursor, next: nextStage, previous: previousStage, show: showStage, reset: reset)
+                StageSheet(
+                    cursor: cursor, next: nextStage, previous: previousStage, show: showStage, restart: restart, reset: reset
+                )
             } else {
                 summary(traced.journey)
             }
@@ -81,7 +84,7 @@ struct JourneyPanel: View {
         HStack(alignment: .top, spacing: 12) {
             content()
             Spacer(minLength: 8)
-            Button("Reset", systemImage: "arrow.counterclockwise", action: reset)
+            Button("Reset", systemImage: "xmark", action: reset)
                 .labelStyle(.iconOnly)
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("reset")

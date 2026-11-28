@@ -80,6 +80,36 @@ public enum JourneyLoadState: Sendable {
     }
 }
 
+/// A short-lived offer to take back a Restart or a Reset.
+public struct UndoOffer: Equatable, Sendable {
+    public enum Action: Equatable, Sendable {
+        /// The journey went back to its first stage.
+        case restart
+        /// The journey was cleared.
+        case reset
+    }
+
+    /// How long the offer stays on screen.
+    public static let lifetime: Duration = .seconds(6)
+
+    public let action: Action
+    /// Different for every offer, so the screen can time each one on its own.
+    public let id: Int
+
+    public init(action: Action, id: Int) {
+        self.action = action
+        self.id = id
+    }
+
+    /// What just happened, in a few words.
+    public var message: String {
+        switch action {
+        case .restart: "Back at the start"
+        case .reset: "Journey cleared"
+        }
+    }
+}
+
 /// Follows a drop from a point and publishes the state to show.
 @MainActor
 @Observable
@@ -96,6 +126,13 @@ public final class JourneyModel {
     }
     /// Which stage of the loaded journey is being shown; nil while no journey is loaded.
     public private(set) var cursor: JourneyCursor?
+
+    /// Set after a Restart or a Reset that lost something; `undo()` puts it back.
+    /// Any other action (a new drop, a step, a jump) withdraws it.
+    public private(set) var undoOffer: UndoOffer?
+    /// What `undo()` puts back: the journey, if Reset cleared it, and the stage it was at.
+    private var undone: (journey: TracedJourney?, stage: Int)?
+    private var offers = 0
 
     private let tracer: RiverTracer
     private var task: Task<Void, Never>?
@@ -117,25 +154,71 @@ public final class JourneyModel {
         if case .failed(let origin, _) = state { drop(at: origin) }
     }
 
-    /// Clear the drop.
+    /// Clear the drop. A loaded journey can be brought back with `undo()`.
     public func reset() {
         task?.cancel()
         task = nil
         generation += 1
+        if case .loaded(let traced) = state, let cursor {
+            offer(.reset, restoring: (traced, cursor.index))
+        } else {
+            withdrawUndo()
+        }
         state = .idle
     }
 
     /// Step to the next stage. Does nothing at the last stage or without a journey.
-    public func nextStage() { cursor?.next() }
+    public func nextStage() {
+        withdrawUndo()
+        cursor?.next()
+    }
 
     /// Step to the stage before. Does nothing at the first stage or without a journey.
-    public func previousStage() { cursor?.previous() }
+    public func previousStage() {
+        withdrawUndo()
+        cursor?.previous()
+    }
 
     /// Go straight to a stage of the loaded journey.
-    public func showStage(_ index: Int) { cursor?.jump(to: index) }
+    public func showStage(_ index: Int) {
+        withdrawUndo()
+        cursor?.jump(to: index)
+    }
 
-    /// Back to the first stage of the same journey.
-    public func restartJourney() { cursor?.restart() }
+    /// True when Restart would change anything: a journey is loaded and past its first stage.
+    public var canRestart: Bool { cursor?.canGoBack ?? false }
+
+    /// Back to the first stage of the same journey. `undo()` returns to the stage it left.
+    public func restartJourney() {
+        guard let stage = cursor?.index, stage > 0 else { return }
+        offer(.restart, restoring: (nil, stage))
+        cursor?.restart()
+    }
+
+    /// Take back the last Restart or Reset, while its offer stands.
+    public func undo() {
+        guard let undone else { return }
+        withdrawUndo()
+        if let journey = undone.journey { state = .loaded(journey) }
+        cursor?.jump(to: undone.stage)
+    }
+
+    /// The offer's time is up. An `id` that is not the current offer's does nothing,
+    /// so a timer for an earlier offer never removes a later one.
+    public func dismissUndo(_ id: Int) {
+        if undoOffer?.id == id { withdrawUndo() }
+    }
+
+    private func offer(_ action: UndoOffer.Action, restoring undone: (journey: TracedJourney?, stage: Int)) {
+        offers += 1
+        self.undone = undone
+        undoOffer = UndoOffer(action: action, id: offers)
+    }
+
+    private func withdrawUndo() {
+        undone = nil
+        undoOffer = nil
+    }
 
     /// What the map should show for the current stage.
     public var focus: StageFocus? {
@@ -147,6 +230,7 @@ public final class JourneyModel {
     public func load(at origin: Coordinate) async {
         generation += 1
         let mine = generation
+        withdrawUndo()
         state = .loading(origin)
         let outcome: JourneyLoadState
         do {
