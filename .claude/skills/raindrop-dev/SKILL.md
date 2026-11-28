@@ -27,7 +27,7 @@ swift test --package-path RaindropCore
 3. Launch `build/Build/Products/Debug-iphonesimulator/Raindrop.app`.
 4. Screenshot and drive it by taps. The device is 402x874 points.
 
-The splash covers the globe for about 1.7 s after launch; wait before tapping.
+The splash covers the globe until the map has drawn (about 1.1 s with its fade, 4.5 s at most); wait for the `splash` identifier to go, or 2 s, before tapping.
 
 ## Gotchas
 
@@ -44,6 +44,10 @@ The splash covers the globe for about 1.7 s after launch; wait before tapping.
 - A tap now starts a 4 s camera dive, a 1 s splash, then a 1.2 s flight to stage 1: a screenshot 2 s after a tap is mid-dive. To see an animation frame by frame, record with `xcrun simctl io <device> recordVideo --codec h264 out.mp4` (stop it with `pkill -INT -f "simctl io"`) and cut frames with AVAssetImageGenerator in a Swift script; there is no ffmpeg. Reduce Motion: `xcrun simctl spawn <device> defaults write com.apple.Accessibility ReduceMotionEnabled -bool true`, then relaunch the app; set it back to false afterwards.
 - The simulator tool takes a second or more per call, too slow to catch a 6 s bar or a 5 s fall by screenshots alone. Chain the calls in one message and take timed frames with `xcrun simctl io <device> screenshot` after `python3 -c "import time; time.sleep(n)"`. A tap on Next sent straight after the drop tap misses (the card is still fading in); wait about 0.8 s.
 - The simulator swipe that brings North America to the middle does not land the same way twice; take a screenshot and pick the tap point from it.
+- A SwiftUI view inside a map `Annotation` only delivers `onGeometryChange` when SwiftUI updates the view; MapKit moving the annotation is not enough. At launch nothing updates `GlobeView`, so it ticks a counter into `TapMark` every 100 ms until the mark reports. Without that the first report arrived only when the splash was dismissed.
+- To time something at launch, `NSLog` a marker and read it with `xcrun simctl spawn <device> log stream --predicate 'eventMessage CONTAINS "MARKER"' --style compact` started before the launch.
+- Pass `device: ED45F983-7E8A-4559-91BB-4271F43FD8DC` on every simulator tool call. Another project's simulator may be booted, and the tool's default device can switch to it between calls.
+- A debug start camera (`-startDistance`, `-tapProbeDistance`) must keep the tap mark in view at launch: the splash waits for the mark's first drawing, and falls back to its 4 s limit without it.
 - The Write tool refuses a file changed by a shell command since it was last read; a refused write leaves the old file in place, so check the build output before trusting a simulator run.
 
 ## UI tests

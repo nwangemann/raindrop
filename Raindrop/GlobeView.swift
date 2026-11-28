@@ -17,7 +17,9 @@ struct GlobeView: View {
 #endif
 
     @State private var position = GlobeView.start
-    @State private var taps = TapResolver(mark: GlobeView.homeCentre)
+    /// The mark starts in the middle of the first view, where the map is sure to draw it:
+    /// its first drawing is what tells the splash the map is ready.
+    @State private var taps = TapResolver(mark: GlobeView.start.camera.map { Coordinate($0.centerCoordinate) } ?? GlobeView.homeCentre)
     private static let wholeGlobeKm = 20_000.0
 
     /// Roughly how many kilometres the map shows across its shorter side.
@@ -34,6 +36,13 @@ struct GlobeView: View {
     @State private var splash: Coordinate?
     @State private var fallTask: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Called when the map has drawn its first annotation; the splash waits for this.
+    var onMapReady: () -> Void = {}
+    @State private var mapReady = false
+    /// Changes a few times a second until the map is ready. The mark's position only reaches
+    /// SwiftUI on a view update, and nothing else updates this view while the splash is up.
+    @State private var readyTick = 0
 
     var body: some View {
         MapReader { proxy in
@@ -69,7 +78,14 @@ struct GlobeView: View {
                 }
                 // Invisible; the tap resolver reads where the map draws it.
                 Annotation("", coordinate: taps.mark.clLocation, anchor: .center) {
-                    TapMark { taps.markDrawn(at: $0) }
+                    TapMark(tick: readyTick) { point in
+                        taps.markDrawn(at: point)
+                        // Before the map places the mark it sits at the corner; a real position means the map has drawn.
+                        if !mapReady, point.x > 1, point.y > 1 {
+                            mapReady = true
+                            onMapReady()
+                        }
+                    }
                 }
 #if DEBUG
                 if let probeDot {
@@ -127,6 +143,12 @@ struct GlobeView: View {
 #endif
         }
         .accessibilityIdentifier("globe")
+        .task {
+            while !mapReady, !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(100))
+                readyTick += 1
+            }
+        }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
                 // Restart and Reset can be taken back for a few seconds; a tap on the map is still a new drop.

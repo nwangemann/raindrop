@@ -4,6 +4,8 @@ import SwiftUI
 
 /// The invisible mark the `TapResolver` moves around; it reports where the map draws it.
 struct TapMark: View {
+    /// Any value that changes makes SwiftUI look at the mark's position again.
+    var tick = 0
     let drawn: (CGPoint) -> Void
 
     var body: some View {

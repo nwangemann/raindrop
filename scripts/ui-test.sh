@@ -8,9 +8,18 @@ cd "$(dirname "$0")/.."
 
 device="${1:-iPhone 17 Pro}"
 case "$device" in
-  *-*-*-*-*) destination="platform=iOS Simulator,id=$device" ;;
-  *) destination="platform=iOS Simulator,name=$device" ;;
+  *-*-*-*-*) ;;
+  *)
+    # A name alone makes xcodebuild look for it on the newest installed iOS, where it may not exist.
+    found=$(xcrun simctl list devices available | sed -nE "s/^ +$device \\(([0-9A-F-]{36})\\).*/\\1/p" | head -1)
+    if [ -z "$found" ]; then
+      echo "==> No simulator named '$device'"
+      exit 1
+    fi
+    device="$found"
+    ;;
 esac
+destination="platform=iOS Simulator,id=$device"
 
 server=""
 if ! curl -s -o /dev/null -m 3 http://localhost:8717/; then
