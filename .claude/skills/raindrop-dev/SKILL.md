@@ -52,6 +52,7 @@ The splash covers the globe until the map has drawn (about 1.1 s with its fade, 
 - From the home camera: a tap at (330,120) is sky, (200,420) is the North Atlantic, (110,590) is Brazil (land without data).
 - Large text: `xcrun simctl ui <device> content_size accessibility-extra-large`, relaunch, look, then set it back with `content_size large`. The about button is at (366,88).
 - README media (`docs/media/`): set a clean status bar (`xcrun simctl status_bar <device> override --time 9:41 --batteryState charged --batteryLevel 100`, `clear` afterwards), record `-startDistance 14000000 -perfTour 1` for 31 s, then cut the GIF (5 frames a second, 300 px wide, about 6 MB) and the stills from the video with AVAssetImageGenerator and ImageIO in a Swift script; `sips` converts stills to JPEG. Redo them when the look changes.
+- `Raindrop/rivers.pack` (git-ignored, made by `./scripts/pack-data.sh`) makes the app read its data from the bundle and ignore the server. If it exists, the data server does not matter; to test fetching, loading states or the offline card, delete it and rebuild, or launch with `RAINDROP_DATA_URL` set (`SIMCTL_CHILD_RAINDROP_DATA_URL=http://localhost:8717/ xcrun simctl launch …`). Rebuild the pack after rebuilding `pipeline/out/`; a pack of an older container version reads as "can't be followed".
 - The Write tool refuses a file changed by a shell command since it was last read; a refused write leaves the old file in place, so check the build output before trusting a simulator run.
 
 ## UI tests

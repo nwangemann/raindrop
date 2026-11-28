@@ -18,7 +18,7 @@ SwiftUI, MapKit, Swift 6 language mode. No third-party dependencies.
 - `DropMark`: the raindrop of the app icon as a SwiftUI shape, shown on the splash. The icon itself is drawn by `scripts/make-icon.swift`.
 - `AboutView`: opened from the info button at the top right. What the app is, what to keep in mind about a journey, and the data sources with their licences and links, all taken from `AboutText` in the core.
 - Accessibility: with VoiceOver the hint is a button that drops a raindrop in the middle of the map, since a spot on the map cannot be aimed at; decorative icons are hidden and the stage progress reads as a percentage. With Reduce Motion there is no fall, the camera cuts to each stage instead of flying, stage names fade instead of sliding, and the splash drop holds still. Text follows the system size up to the first accessibility size, where the stage card puts its buttons on their own row and the step buttons become arrows; beyond that it stops growing so the map stays in view. Seen in the simulator: the about screen, and the stage card at the largest text size. Not exercised: VoiceOver itself.
-- `DataConfig`: where the data comes from. The address is the `RaindropDataURL` key in `Config/Info.plist`, or the `RAINDROP_DATA_URL` environment variable when set. Until the data is hosted it points at `http://localhost:8717/`, which `scripts/serve-data.sh` serves from `pipeline/out/`; the app allows plain HTTP for local addresses only (`NSAllowsLocalNetworking`).
+- `DataConfig`: where the data comes from. The address is the `RaindropDataURL` key in `Config/Info.plist`, or the `RAINDROP_DATA_URL` environment variable when set. Until the data is hosted it points at `http://localhost:8717/`, which `scripts/serve-data.sh` serves from `pipeline/out/`; the app allows plain HTTP for local addresses only (`NSAllowsLocalNetworking`). When the app was built with `Raindrop/rivers.pack` in place (made by `scripts/pack-data.sh` from the pipeline's output), it reads every data file from that pack and fetches nothing; an address set in the environment for one run still wins.
 
 The Xcode project uses a file-system-synchronized group for `Raindrop/`, so new source files are picked up without editing the project file.
 
@@ -47,6 +47,7 @@ A local Swift package holding everything that is not UI. It imports neither Swif
 - `Fall`: the timing of the camera's dive to the drop, planned on the logarithm of the camera distance so the zoom feels even: a slow start, a soft landing, 0.9 to 4 s depending on how far there is to fall. A camera already below the landing height does not climb.
 - `SplashGate`: when the splash may go, given when the map reported ready: a minimum, a maximum, first report wins.
 - `AboutText`, `Credit`: the words and data credits of the about screen. A test fails if GEOGLOWS or GeoNames, whose licences require credit, is missing.
+- `ReachFilePack`, `PackedReachFileFetcher`: a whole set of data files in one file with an index of paths, for an app that carries its data. Opened memory-mapped; each file is a slice. A path it does not hold is "no such file", so a place outside the pack reads as not mapped.
 - `JourneyLine`: the traced path as one line for the map, with its bounds and coarser copies (Douglas–Peucker at 0.2, 1, 5 and 25 km). `points(forVisibleKm:)` gives the coarsest copy whose error is under about a third of a screen point for what is in view, and `points(in:forVisibleKm:)` cuts a stretch out of that copy with both ends exact, so stretches drawn one after another meet. The line starts at the point of the stream nearest the drop, not at the top of the stream it landed on, and knows where each stage runs along it (`pointRange(of:)`). It is built with the journey, off the main actor. Known limit: stage lengths still count the whole of the first stream, including the part above the drop. A path that crosses the 180th meridian is not handled yet.
 
 Known limit: a cached file is trusted for as long as the format version stands. Data rebuilt under the same version is not picked up until the app's cache is cleared (delete the app in the simulator).
@@ -62,7 +63,7 @@ The published layout is one-degree tiles for the reaches near a point plus one t
 ## Not built yet
 
 - **The rest of the world.** The pipeline has been run for two regions (the Mississippi basin; the Colorado River with the Great Basin). Building every region, and checking that no river crosses from one region into another, is still to do.
-- **Hosting.** The data files are static and need only a file server; none is set up. In development `scripts/serve-data.sh` serves them from `pipeline/out/`.
+- **Hosting.** The data files are static and need only a file server; none is set up. In development `scripts/serve-data.sh` serves them from `pipeline/out/`, and `scripts/pack-data.sh` packs them into the app for a demo with no server.
 - **Refreshing cached files.** A file the app has cached is never fetched again within one format version. That is right while the files do not change, and needs a decision once they are hosted.
 - **A journey across the 180th meridian** is not handled in the line or the fall.
 

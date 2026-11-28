@@ -53,3 +53,7 @@ The data marks the end of a network but not what kind of end it is. The lakes fi
 ## Test fixtures
 
 `RaindropCore/Tests/RaindropCoreTests/Fixtures/` holds three tiles and two trunk files built from GEOGLOWS v2 hydrography (derived from TDX-Hydro), simplified and re-encoded by this project's pipeline, with names from Natural Earth and GeoNames (CC BY 4.0). They are distributed under CC BY-SA 4.0.
+
+## Data packed into the app
+
+`scripts/pack-data.sh` writes `Raindrop/rivers.pack`, the built data files in one file, for a demo build that needs no server. It is made from the sources above and carries their terms: GEOGLOWS v2 (CC BY 4.0) derived from TDX-Hydro (CC BY-SA 4.0), with names from Natural Earth (public domain) and GeoNames (CC BY 4.0). It is not checked into this repository, and a build that contains it should be shared only with the credits the about screen already shows and on share-alike terms for the data.

@@ -12,6 +12,8 @@ xcuserdata/
 # Data pipeline downloads and outputs
 /pipeline/data/
 /pipeline/out*/
+# The built data packed for bundling in the app (scripts/pack-data.sh); derived, large, and under its sources' licences
+/Raindrop/rivers.pack
 .venv/
 __pycache__/
 

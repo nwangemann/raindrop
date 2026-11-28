@@ -9,7 +9,7 @@ Budgets for the first release, and what was measured. Everything here was measur
 | Fetch and decode a journey's files: under 1 s on a fast connection | 101 ms for one tile and one trunk file, 580 KB together, from a server on the same machine | Met locally; not measured over a real network |
 | Memory: under 150 MB on a long journey (original budget) | 58 MB on the idle globe; 151 to 212 MB after one full Denver journey (five runs); levels off at 250 to 265 MB over six journeys in one session, peak 345 MB | **Missed, and revised**: see Memory below |
 | Memory, revised: no growth from journey to journey, and the app's own river data bounded | From the second journey to the sixth: 254, 251, 253, 253, 263, 265 MB. Decoded river files in memory are capped at 48 | Met in the simulator |
-| Download size: under 5 MB | Release build for a device: 1.6 MB on disk, 0.4 MB zipped. No river data is bundled | Met |
+| Download size: under 5 MB | Release build for a device: 1.6 MB on disk, 0.4 MB zipped. No river data is bundled. A demo build that packs the two built regions is about 24 MB, over this budget by design | Met |
 
 ## Notes
 

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Run the UI tests in an iOS Simulator. They drive a real drop near Denver, so the
-# river data must be reachable: this starts the local data server if none is answering.
+# river data must be reachable: packed into the app (scripts/pack-data.sh), or from the local
+# data server, which this starts if none is answering.
 #
 # usage: scripts/ui-test.sh [simulator name or id]   (default: iPhone 17 Pro)
 set -eu
@@ -22,7 +23,9 @@ esac
 destination="platform=iOS Simulator,id=$device"
 
 server=""
-if ! curl -s -o /dev/null -m 3 http://localhost:8717/; then
+if [ -f Raindrop/rivers.pack ]; then
+  echo "==> Using the river data packed into the app"
+elif ! curl -s -o /dev/null -m 3 http://localhost:8717/; then
   if [ ! -d pipeline/out ]; then
     echo "==> No river data: build a region into pipeline/out first (see docs/architecture.md)"
     exit 1

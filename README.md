@@ -28,7 +28,7 @@ A working demo, not a release. Everything above works in the iOS Simulator and i
 What is not there yet:
 
 - **The whole world.** River data is built for two regions: the Mississippi basin, and the Colorado River with the Great Basin. Elsewhere the app says the rivers are not mapped yet.
-- **Hosting.** The data files are served from your own machine during development; nothing is online.
+- **Hosting.** Nothing is online. The data files are served from your own machine during development, or packed into the app for a demo that needs no server.
 - **A real phone.** Nothing has been run or measured on a device, and VoiceOver has not been tried by ear.
 
 Known limits: the first stretch from the drop to the nearest stream is a straight line; canals, dams and diversions are not in the river model; many small streams have no name and are described by the water they lead to; a tap at the very edge of the globe may be refused.
@@ -71,6 +71,14 @@ That builds the Mississippi basin (region 714) without names or lakes. Lakes are
 
 Open `Raindrop.xcodeproj` in Xcode and run the `Raindrop` scheme on a simulator. Without the server the app still runs and says that it cannot reach the river data. To use another address, set `RaindropDataURL` in `Config/Info.plist` or the `RAINDROP_DATA_URL` environment variable in the scheme.
 
+### Without a server
+
+```sh
+./scripts/pack-data.sh
+```
+
+packs everything in `pipeline/out/` into one file, `Raindrop/rivers.pack` (23 MB for the two regions built so far). The next build of the app carries it and reads its river data from there: no server, no network for the rivers. Places the pack does not cover read as not mapped. The pack is not checked in; delete it to go back to fetching, or set `RAINDROP_DATA_URL` for one run.
+
 ## Check
 
 ```sh
@@ -83,7 +91,7 @@ Runs the `RaindropCore` unit tests on the host (and the pipeline tests when its 
 ./scripts/ui-test.sh
 ```
 
-Runs the UI tests in a simulator (iPhone 17 Pro unless you pass another name or id): a drop near Denver, every stage forward and back, the directions, Restart, Reset and Undo. They follow a real journey, so they need the river data for the Mississippi region in `pipeline/out/`; the script starts the data server if it is not running. About a minute and a half.
+Runs the UI tests in a simulator (iPhone 17 Pro unless you pass another name or id): a drop near Denver, every stage forward and back, the directions, Restart, Reset and Undo. They follow a real journey, so they need the river data for the Mississippi region: packed into the app, or in `pipeline/out/`, where the script starts the data server if it is not running. About a minute and a half.
 
 ## Layout
 
